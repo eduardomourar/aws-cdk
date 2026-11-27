@@ -1,0 +1,5 @@
+package local:cdk-probe;
+
+world browser-synth {
+  export synthesize: func() -> string;
+}

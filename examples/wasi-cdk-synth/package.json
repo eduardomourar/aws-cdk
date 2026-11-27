@@ -1,0 +1,25 @@
+{
+  "name": "aws-cdk-wasi-synth-prototype",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "synth": "node ./scripts/synthesize.mjs",
+    "test": "node ./scripts/test.mjs",
+    "probe:p2": "node ./scripts/probe-p2.mjs",
+    "build:p2": "node ./scripts/build-p2.mjs",
+    "test:p2": "node ./scripts/test-p2.mjs"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "2.278.0",
+    "constructs": "10.5.0"
+  },
+  "devDependencies": {
+    "@babel/core": "7.29.7",
+    "@babel/plugin-transform-unicode-property-regex": "7.29.7",
+    "@bytecodealliance/componentize-js": "0.24.0",
+    "@noble/hashes": "1.8.0",
+    "esbuild": "0.28.2",
+    "esbuild-plugins-node-modules-polyfill": "1.8.3",
+    "memfs": "4.80.1"
+  }
+}
