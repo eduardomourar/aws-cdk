@@ -1,0 +1,12 @@
+package local:aws-cdk;
+
+world browser-aws-cdk {
+  import wasi:cli/environment@0.2.12;
+  export synthesize: func() -> result<string, string>;
+  export list-stacks: func() -> result<string, string>;
+  export init: func() -> result<string, string>;
+  export deploy: func() -> result<string, string>;
+  export diff: func() -> result<string, string>;
+  export destroy: func() -> result<string, string>;
+  export bootstrap: func() -> result<string, string>;
+}

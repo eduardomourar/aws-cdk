@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
+import { synthesize, list } from '../src/synth.mjs';
+import { init } from '../src/init.mjs';
+import { startMockCloudFormation } from './mock-cfn-server.mjs';
+
+const run = promisify(execFile);
+const componentPath = fileURLToPath(new URL('../dist/aws-cdk.wasm', import.meta.url));
+
+// Every export returns WIT `result<string, string>`, not a plain `string`:
+// a JS exception escaping a plain-`string` export aborts the whole guest
+// with an opaque `unreachable` trap instead of a catchable error (see
+// `src/aws-cdk-entry.mjs`). wasmtime's `--invoke` prints that result as
+// `ok("...")` or `err("...")`.
+function unwrapResult(stdout) {
+  const trimmed = stdout.trim();
+  const match = trimmed.match(/^(ok|err)\((.*)\)$/s);
+  assert(match, `expected an ok(...)/err(...) result, got: ${trimmed}`);
+  const [, tag, quoted] = match;
+  const unquoted = quoted.trim().replaceAll("\\'", "'");
+  assert(unquoted.startsWith('"') && unquoted.endsWith('"'), `expected a quoted string payload, got: ${unquoted}`);
+  return { ok: tag === 'ok', message: JSON.parse(unquoted) };
+}
+
+async function invoke(exportName, env = {}) {
+  const envArgs = Object.keys(env).flatMap((name) => ['--env', name]);
+  const { stdout } = await run('wasmtime', [
+    'run',
+    '-S', 'http=y',
+    '-S', 'inherit-network=y',
+    ...envArgs,
+    '--invoke', `${exportName}()`,
+    componentPath,
+  ], { env: { ...process.env, ...env }, maxBuffer: 16 * 1024 * 1024 });
+
+  const { ok, message } = unwrapResult(stdout);
+  if (!ok) {
+    throw new Error(`${exportName} returned err: ${message}`);
+  }
+  return JSON.parse(message);
+}
+
+async function invokeExpectingError(exportName, env = {}) {
+  const envArgs = Object.keys(env).flatMap((name) => ['--env', name]);
+  const { stdout } = await run('wasmtime', [
+    'run',
+    '-S', 'http=y',
+    '-S', 'inherit-network=y',
+    ...envArgs,
+    '--invoke', `${exportName}()`,
+    componentPath,
+  ], { env: { ...process.env, ...env }, maxBuffer: 16 * 1024 * 1024 });
+
+  const { ok, message } = unwrapResult(stdout);
+  assert.equal(ok, false, `expected ${exportName} to return err, got ok: ${message}`);
+  return message;
+}
+
+const expectedSynth = await synthesize();
+const actualSynth = await invoke('synthesize');
+assert.deepEqual(actualSynth, expectedSynth);
+console.log('synthesize matches the Node.js reference synthesis');
+
+const expectedStacks = await list();
+const actualStacks = await invoke('list-stacks');
+assert.deepEqual(actualStacks, expectedStacks);
+console.log('list-stacks matches the Node.js reference stack list');
+
+const expectedInit = await init();
+const actualInit = await invoke('init');
+assert.deepEqual(actualInit, expectedInit);
+console.log('init matches the Node.js reference cdk init scaffold');
+
+const missingEndpointError = await invokeExpectingError('deploy');
+assert.equal(missingEndpointError, 'CFN_ENDPOINT must be set to the CloudFormation-compatible endpoint to use');
+console.log('deploy with no CFN_ENDPOINT returns a graceful err(...), not an unreachable trap');
+
+const mock = await startMockCloudFormation();
+try {
+  const bootstrapResult = await invoke('bootstrap', { CFN_ENDPOINT: mock.url });
+  assert.equal(bootstrapResult.stackName, 'CDKToolkit');
+  assert.equal(bootstrapResult.changeSetStatus, 'CREATE_COMPLETE');
+  assert.equal(bootstrapResult.stackStatus, 'CREATE_COMPLETE');
+  assert.equal(bootstrapResult.resourceCount, 14);
+  console.log('bootstrap created the CDKToolkit stack on the mock CloudFormation endpoint:', bootstrapResult);
+
+  const diffBeforeDeploy = await invoke('diff', { CFN_ENDPOINT: mock.url });
+  assert.equal(diffBeforeDeploy.stackName, 'CdkTsWorkshopStack');
+  assert.equal(diffBeforeDeploy.hasChanges, true);
+  assert.equal(diffBeforeDeploy.adds.length, 4);
+  assert.deepEqual(diffBeforeDeploy.removes, []);
+  console.log('diff on a non-existent stack reports every resource as an add:', diffBeforeDeploy);
+
+  const deployResult = await invoke('deploy', { CFN_ENDPOINT: mock.url });
+  assert.equal(deployResult.stackName, 'CdkTsWorkshopStack');
+  assert.equal(deployResult.changeSetStatus, 'CREATE_COMPLETE');
+  assert.equal(deployResult.stackStatus, 'CREATE_COMPLETE');
+  assert.equal(deployResult.resourceCount, 4);
+  console.log('deploy created the stack on the mock CloudFormation endpoint:', deployResult);
+
+  const diffAfterDeploy = await invoke('diff', { CFN_ENDPOINT: mock.url });
+  assert.equal(diffAfterDeploy.hasChanges, false);
+  console.log('diff after deploy reports no changes:', diffAfterDeploy);
+
+  const destroyResult = await invoke('destroy', { CFN_ENDPOINT: mock.url });
+  assert.equal(destroyResult.stackName, 'CdkTsWorkshopStack');
+  assert.equal(destroyResult.stackStatus, 'DELETE_COMPLETE');
+  console.log('destroy removed the stack from the mock CloudFormation endpoint:', destroyResult);
+
+  const diffAfterDestroy = await invoke('diff', { CFN_ENDPOINT: mock.url });
+  assert.equal(diffAfterDestroy.hasChanges, true);
+  assert.equal(diffAfterDestroy.adds.length, 4);
+  console.log('diff after destroy again reports every resource as an add:', diffAfterDestroy);
+} finally {
+  await mock.stop();
+}

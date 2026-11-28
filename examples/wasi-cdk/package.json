@@ -5,9 +5,9 @@
   "scripts": {
     "synth": "node ./scripts/synthesize.mjs",
     "test": "node ./scripts/test.mjs",
-    "probe:p2": "node ./scripts/probe-p2.mjs",
-    "build:p2": "node ./scripts/build-p2.mjs",
-    "test:p2": "node ./scripts/test-p2.mjs"
+    "build": "node ./scripts/build.mjs",
+    "test:wasm": "node ./scripts/test-wasm.mjs",
+    "test:browser": "node ./scripts/test-browser.mjs"
   },
   "dependencies": {
     "aws-cdk-lib": "2.278.0",
@@ -17,6 +17,7 @@
     "@babel/core": "7.29.7",
     "@babel/plugin-transform-unicode-property-regex": "7.29.7",
     "@bytecodealliance/componentize-js": "0.24.0",
+    "@bytecodealliance/jco": "1.42.0",
     "@noble/hashes": "1.8.0",
     "esbuild": "0.28.2",
     "esbuild-plugins-node-modules-polyfill": "1.8.3",

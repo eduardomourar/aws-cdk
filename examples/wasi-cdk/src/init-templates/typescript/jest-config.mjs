@@ -1,0 +1,1 @@
+export default "module.exports = {\n  testEnvironment: 'node',\n  roots: ['<rootDir>/test'],\n  testMatch: ['**/*.test.ts'],\n  transform: {\n    '^.+\\\\.tsx?$': ['@swc/jest']\n  },\n  setupFilesAfterEnv: ['aws-cdk-lib/testhelpers/jest-autoclean'],\n};\n";

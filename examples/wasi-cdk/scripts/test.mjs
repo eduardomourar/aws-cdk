@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { synthesize } from '../src/synth.mjs';
 
 const { stackName, template } = await synthesize();
-assert.equal(stackName, 'CdkWorkshopStack');
+assert.equal(stackName, 'CdkTsWorkshopStack');
 
 const resourceTypes = Object.values(template.Resources).map((resource) => resource.Type);
 assert(resourceTypes.includes('AWS::SQS::Queue'));
