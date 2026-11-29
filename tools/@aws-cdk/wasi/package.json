@@ -1,7 +1,21 @@
 {
-  "name": "aws-cdk-wasi",
+  "name": "@aws-cdk/wasi",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
+  "description": "Compiles the AWS CDK CLI to a WASI component",
+  "repository": {
+    "type": "git",
+    "url": "git://github.com/aws/aws-cdk"
+  },
+  "license": "Apache-2.0",
+  "author": {
+    "name": "Amazon Web Services",
+    "url": "https://aws.amazon.com"
+  },
+  "pkglint": {
+    "ignore": true
+  },
   "scripts": {
     "synth": "node ./scripts/synthesize.mjs",
     "test": "node ./scripts/test.mjs",
