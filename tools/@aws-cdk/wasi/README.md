@@ -41,7 +41,7 @@ value on success / a thrown `ComponentError` on failure when calling the
 |---|---|---|
 | `synthesize` | `cdk synth` | Synthesizes the app, returns its stack name and CloudFormation template. |
 | `list-stacks` | `cdk ls` | Returns the app's stack names. |
-| `init` | `cdk init app --language typescript` | Scaffolds the project's files (through real `wasi:filesystem` calls — see Scope), with the same placeholder substitution the real CLI does. |
+| `init` | `cdk init <app\|lib\|sample-app> --language <lang>` | Scaffolds the project's files (through real `wasi:filesystem` calls — see Scope), with the same placeholder substitution the real CLI does, for every template-type/language combination `aws-cdk` itself ships. Takes optional `template-type`, `language`, and `project-name` params. |
 | `deploy` | `cdk deploy` | Synthesizes the app, then runs CreateChangeSet → poll → ExecuteChangeSet → poll → DescribeStacks against `CFN_ENDPOINT`. |
 | `diff` | `cdk diff` | Compares the local template against the deployed one (via GetTemplate) and reports added/removed/modified logical resource IDs. |
 | `destroy` | `cdk destroy` | Runs DeleteStack → poll DescribeStacks until the stack is gone. |
@@ -65,8 +65,15 @@ npm run test:wasm    # runs every export under wasmtime and checks it
 npm run test:browser # runs every export via the transpiled dist/browser/aws-cdk.js, no wasmtime
 ```
 
-`npm run build` (`scripts/build.mjs`) runs two steps:
-1. Bundles `src/aws-cdk-entry.mjs` with jco's own Rolldown-based bundler
+`npm run build` (`scripts/build.mjs`) runs three steps:
+1. Regenerates `dist/init-templates.generated.json` from the `aws-cdk`
+   devDependency's own `lib/init-templates/` — every template type
+   (`app`/`lib`/`sample-app`) and every language under each, discovered
+   from that directory's layout rather than a fixed list
+   (`scripts/generate-init-templates.mjs` — see `init`'s row above and its
+   note under Scope). Must run before step 2, since `src/init.mjs` imports
+   that file.
+2. Bundles `src/aws-cdk-entry.mjs` with jco's own Rolldown-based bundler
    (`bundleComponentSource`/`nodeBuiltinPlugin` — internal to
    `@bytecodealliance/jco`, not part of its public API; see
    `.agents/jco-node-builtin-overrides.md`), with guest shims for
@@ -80,7 +87,7 @@ npm run test:browser # runs every export via the transpiled dist/browser/aws-cdk
    ComponentizeJS the way `fetch`/`crypto` are) plus its vendored WASI
    0.2.12 dependency packages in `wit/aws-cdk/deps/`. Output:
    `dist/aws-cdk.wasm`.
-2. Calls `@bytecodealliance/jco`'s `transpile()` on that component
+3. Calls `@bytecodealliance/jco`'s `transpile()` on that component
    (`asyncMode: 'jspi'`, `asyncWasiImports`/`asyncWasiExports` enabled,
    `optimize: true`) to produce `dist/browser/`: an ES module (`aws-cdk.js`)
    plus two core Wasm modules and `.d.ts` types, importing
@@ -93,15 +100,23 @@ npm run test:browser # runs every export via the transpiled dist/browser/aws-cdk
    recovered under 1 KB more for roughly 100x the build time).
 
 `npm run test:wasm`:
-- Invokes `synthesize`, `list-stacks`, and `init` under
+- Invokes `synthesize`, `list-stacks`, and `init` — once per
+  template-type/language combination found in `dist/init-templates.generated.json`
+  (so adding a language or template type to `aws-cdk` extends this suite
+  automatically, with no test code to update; as of writing that's 15 calls:
+  7 languages × `{app, sample-app}`, plus `lib` × `typescript`), each with
+  an explicit `--invoke 'init(some("<type>"), some("<language>"), none)'`,
+  plus one call with an unsupported combination (`lib`+`python`) asserting
+  a graceful `err(...)` — under
   `wasmtime run -S http=y --dir <fresh-host-tmp-dir>::/tmp` (`http=y` is
   required because ComponentizeJS's Preview 2 runtime imports `wasi:http`
   unconditionally, even for exports that never call `fetch`; `--dir` is
   required because `src/synth.mjs`/`init.mjs` write real temporary files
   through `wasi:filesystem` — see Scope) and asserts each matches the Node.js reference
-  output byte-for-byte. `init`'s output has also been diffed directly
-  against the real files in `cdk-ts-workshop`: 10 of 11 generated files are
-  byte-identical to what `cdk init` actually produced; the one exception,
+  output byte-for-byte. `init`'s `typescript` output has also been diffed
+  directly against the real files in `cdk-ts-workshop`: 10 of 11 generated
+  files are byte-identical to what `cdk init` actually produced; the one
+  exception,
   `lib/<name>-stack.ts`, differs only because the real repo has the
   workshop's step-1 code changes applied on top of the freshly scaffolded
   stub.
@@ -201,17 +216,53 @@ something this prototype's import surface controls.
 - `list-stacks` (`cdk ls`) only reflects this fixed single-stack app; it does
   not exercise anything a multi-stack app would need (stage/stack selection,
   `--long`, dependency ordering).
-- `init` (`cdk init app --language typescript`) hand-rolls the same
-  placeholder substitution (`%name%`, `%name.PascalCased%`, `%stackname%`,
-  etc. — see `expandPlaceholders` in `src/init.mjs`) that
-  `aws-cdk/lib/commands/init/init.js`'s `expandPlaceholders` does, against
-  vendored copies of the real `app/typescript` template files
-  (`src/init-templates/typescript/`, each wrapped as a `.mjs` module
-  exporting a JSON-escaped string so no bundler-specific text-asset loader
-  is needed). The project name is fixed to `cdk-ts-workshop` rather than taken
-  from a target directory argument, and only the `app`/`typescript`
-  template is implemented — no `sample-app` template, no other languages,
-  no interactive prompts, and no `npm install` after scaffolding.
+- `init` (`cdk init <app|lib|sample-app> --language <lang>`, for every
+  template type and language `aws-cdk` itself ships — `app`/`sample-app`:
+  `typescript`, `javascript`, `python`, `java`, `csharp`, `fsharp`, `go`;
+  `lib`: `typescript` only, matching the real CLI's own availability
+  matrix) hand-rolls the same placeholder substitution (`%name%`,
+  `%name.PascalCased%`, `%stackname%`, `%name.PythonModule%`,
+  `%name.StackName%`, `%python-executable%`, `%PascalNameSpace%`,
+  `%PascalStackProps%`, etc. — see `expandPlaceholders` in `src/init.mjs`)
+  that `aws-cdk/lib/commands/init/init.js`'s `expandPlaceholders` does,
+  including its per-language version-range rewriting (`rangeFromSemver` —
+  `pep` for `python`, `bracket` for `java`/`csharp`/`fsharp`, `major.*` for
+  `csharp`/`fsharp`'s `constructs`, stripped-caret for `go`; e.g.
+  `^2.277.0` → `>=2.277.0,<3.0.0` for `python`, `[2.277.0,3.0.0)` for
+  `java`/`csharp`/`fsharp` — see `rangeFromCaret`/`versionsFor` in
+  `src/init.mjs`). The template content itself is not vendored or
+  hand-written at all, and no template type or language is hardcoded:
+  `aws-cdk` is a devDependency of this package (see `package.json`), and
+  `scripts/generate-init-templates.mjs` reads every template type
+  (subdirectory of its `lib/init-templates/`) and every language under
+  each (subdirectory of that) straight from `node_modules` every time
+  `npm run build` runs, writing the result to
+  `dist/init-templates.generated.json` (gitignored, like the rest of
+  `dist/`) for `src/init.mjs` to import. There is nothing checked in to go
+  stale, and nothing to update by hand if `aws-cdk` adds a language or
+  template type — bumping the `aws-cdk` devDependency and rebuilding is
+  the only thing that keeps these in sync, by construction. This also
+  means `init` reproduces the real CLI's per-language quirks: `python`'s
+  `requirements.txt` and `java`'s `pom.xml` get placeholder substitution
+  despite not being named `*.template.*` (the real CLI's
+  `invokeBuiltinHooks` special-cases them so Dependabot/Maven tooling can
+  still find them under their real names) while other non-`.template.`
+  files are copied as-is; `python`'s real template has no `AGENTS.md` or
+  `setup.py` (the package is imported by relative script location, not
+  pip-installed), so `init` doesn't generate them either. One hook is
+  intentionally *not* reproduced: the real CLI's `csharp`/`fsharp` hook
+  shells out to `dotnet sln add` to wire the new project into its `.sln`;
+  this prototype has no `dotnet` to shell out to and no post-scaffold step
+  at all (see below), so a scaffolded `csharp`/`fsharp` project's `.sln`
+  lists no projects — the `.csproj`/`.fsproj` files are still generated,
+  just not cross-referenced. The `init` export takes three optional
+  params — `template-type` (`"app"` — the default — `"lib"`, or
+  `"sample-app"`), `language` (`"typescript"` by default), and
+  `project-name` (the directory-name argument `cdk init` would otherwise
+  take; defaults to e.g. `cdk-ts-workshop`/`cdk-python-workshop`, one per
+  language) — all WIT `option<string>`s on the component boundary. No
+  interactive prompts, and no `npm install`/`pip install`/`dotnet
+  restore`/`go mod download`/etc. after scaffolding, for any language.
 - `bootstrap` always creates (never updates) the `CDKToolkit` stack, passes
   no Parameters (the template's own defaults apply; the mock doesn't resolve
   them either way), and does not pick a qualifier, trust relationships, or

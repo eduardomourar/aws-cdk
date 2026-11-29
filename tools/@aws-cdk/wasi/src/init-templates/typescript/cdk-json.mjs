@@ -1,1 +1,0 @@
-export default "{\n  \"app\": \"npx tsc && npx tsx bin/%name%.ts\",\n  \"watch\": {\n    \"include\": [\"**\"],\n    \"exclude\": [\n      \"README.md\",\n      \"cdk*.json\",\n      \"**/*.d.ts\",\n      \"**/*.js\",\n      \"tsconfig.json\",\n      \"package*.json\",\n      \"yarn.lock\",\n      \"node_modules\",\n      \"test\"\n    ]\n  }\n}\n";

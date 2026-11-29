@@ -25,10 +25,14 @@ export async function listStacks() {
   });
 }
 
-export async function init() {
+export async function init(templateType, language, projectName) {
   return asResult(async () => {
     const { init: initProject } = await import('./init.mjs');
-    return initProject();
+    return initProject({
+      templateType: templateType ?? undefined,
+      language: language ?? undefined,
+      projectName: projectName ?? undefined,
+    });
   });
 }
 

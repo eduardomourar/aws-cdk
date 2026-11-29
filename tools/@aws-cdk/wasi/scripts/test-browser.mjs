@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -10,6 +10,7 @@ import { WASIShim } from '@bytecodealliance/preview2-shim/instantiation';
 import { synthesize, list } from '../src/synth.mjs';
 import { init } from '../src/init.mjs';
 import awsCdkLibPackageJson from 'aws-cdk-lib/package.json' with { type: 'json' };
+import generatedInitTemplates from '../dist/init-templates.generated.json' with { type: 'json' };
 
 const mockServerPath = fileURLToPath(new URL('./mock-cfn-server.mjs', import.meta.url));
 const browserOutDirUrl = new URL('../dist/browser/', import.meta.url);
@@ -77,10 +78,25 @@ try {
   assert.deepEqual(actualStacks, expectedStacks);
   console.log('listStacks (browser glue code, no wasmtime) matches the Node.js reference stack list');
 
-  const expectedInit = await init();
-  const actualInit = JSON.parse(await root.init());
-  assert.deepEqual(actualInit, expectedInit);
-  console.log('init (browser glue code, no wasmtime) matches the Node.js reference cdk init scaffold');
+  // `init()` writes its scaffolded files to `cwd` for real (see
+  // `src/init.mjs`); called directly here under plain Node, that's a
+  // scratch dir we clean up ourselves, not the `WASIShim`-mounted `/tmp`
+  // the component above writes to. The transpiled `root.init()` takes the
+  // same three optional positional params (`template-type`, `language`,
+  // `project-name`) as the WIT export; omitting them exercises
+  // `init.mjs`'s own defaults. Exercises every template-type/language
+  // combination `generate-init-templates.mjs` found under the installed
+  // `aws-cdk` package, not a fixed list.
+  for (const [templateType, languages] of Object.entries(generatedInitTemplates.templates)) {
+    for (const language of Object.keys(languages)) {
+      const initScratchDir = await mkdtemp(join(tmpdir(), 'aws-cdk-init-reference-'));
+      const expectedInit = await init({ cwd: initScratchDir, templateType, language });
+      await rm(initScratchDir, { recursive: true, force: true });
+      const actualInit = JSON.parse(await root.init(templateType, language));
+      assert.deepEqual(actualInit, expectedInit);
+      console.log(`init (browser glue code, no wasmtime) matches the Node.js reference cdk init ${templateType} --language ${language} scaffold`);
+    }
+  }
 
   const actualVersion = JSON.parse(await root.version());
   assert.equal(actualVersion, awsCdkLibPackageJson.version);

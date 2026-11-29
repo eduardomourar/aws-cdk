@@ -6,7 +6,7 @@ world browser-aws-cdk {
   import wasi:filesystem/preopens@0.2.12;
   export synthesize: func() -> result<string, string>;
   export list-stacks: func() -> result<string, string>;
-  export init: func() -> result<string, string>;
+  export init: func(template-type: option<string>, language: option<string>, project-name: option<string>) -> result<string, string>;
   export deploy: func() -> result<string, string>;
   export diff: func() -> result<string, string>;
   export destroy: func() -> result<string, string>;

@@ -9,9 +9,52 @@ import { synthesize, list } from '../src/synth.mjs';
 import { init } from '../src/init.mjs';
 import { startMockCloudFormation } from './mock-cfn-server.mjs';
 import awsCdkLibPackageJson from 'aws-cdk-lib/package.json' with { type: 'json' };
+import generatedInitTemplates from '../dist/init-templates.generated.json' with { type: 'json' };
 
 const run = promisify(execFile);
 const componentPath = fileURLToPath(new URL('../dist/aws-cdk.wasm', import.meta.url));
+
+// wasmtime's `--invoke` renders a component-model `string` value as a
+// quoted literal using Rust `Debug`-style escaping — `\\`, `\"`, `\n`,
+// `\t`, `\r`, and `\u{XXXX}` (curly braces, variable-width hex) for other
+// scalar values. That `\u{XXXX}` form isn't valid JSON (which only allows
+// fixed-width `\uXXXX`, no braces), so it can't be unescaped with
+// `JSON.parse` the way plain `\"`/`\\`/`\n` coincidentally can — this
+// surfaced for real scaffolding a `csharp` project, whose `.sln`/`.cs`
+// files start with a UTF-8 BOM (`\u{feff}`).
+function unescapeWasmtimeString(raw) {
+  let out = '';
+  for (let i = 0; i < raw.length; i++) {
+    if (raw[i] !== '\\') {
+      out += raw[i];
+      continue;
+    }
+    const esc = raw[++i];
+    switch (esc) {
+      case 'n': out += '\n'; break;
+      case 't': out += '\t'; break;
+      case 'r': out += '\r'; break;
+      case '0': out += '\0'; break;
+      case '\\': out += '\\'; break;
+      case '"': out += '"'; break;
+      case "'": out += "'"; break;
+      case 'u': {
+        assert(raw[i + 1] === '{', `expected '{' after \\u in: ${raw}`);
+        let hex = '';
+        i += 2;
+        while (raw[i] !== '}') {
+          hex += raw[i];
+          i += 1;
+        }
+        out += String.fromCodePoint(Number.parseInt(hex, 16));
+        break;
+      }
+      default:
+        throw new Error(`unrecognized escape \\${esc} in wasmtime --invoke output`);
+    }
+  }
+  return out;
+}
 
 // Every export returns WIT `result<string, string>`, not a plain `string`:
 // a JS exception escaping a plain-`string` export aborts the whole guest
@@ -23,9 +66,9 @@ function unwrapResult(stdout) {
   const match = trimmed.match(/^(ok|err)\((.*)\)$/s);
   assert(match, `expected an ok(...)/err(...) result, got: ${trimmed}`);
   const [, tag, quoted] = match;
-  const unquoted = quoted.trim().replaceAll("\\'", "'");
-  assert(unquoted.startsWith('"') && unquoted.endsWith('"'), `expected a quoted string payload, got: ${unquoted}`);
-  return { ok: tag === 'ok', message: JSON.parse(unquoted) };
+  const body = quoted.trim();
+  assert(body.startsWith('"') && body.endsWith('"'), `expected a quoted string payload, got: ${body}`);
+  return { ok: tag === 'ok', message: unescapeWasmtimeString(body.slice(1, -1)) };
 }
 
 // `synth.mjs`/`init.mjs` write through `wasi:filesystem` now (see
@@ -46,8 +89,8 @@ async function wasmtimeArgs(env, invokeExpr) {
   return { args, hostTmp };
 }
 
-async function invoke(exportName, env = {}) {
-  const { args, hostTmp } = await wasmtimeArgs(env, `${exportName}()`);
+async function invoke(exportName, env = {}, invokeArgs = '') {
+  const { args, hostTmp } = await wasmtimeArgs(env, `${exportName}(${invokeArgs})`);
   try {
     const { stdout } = await run('wasmtime', args, { env: { ...process.env, ...env }, maxBuffer: 16 * 1024 * 1024 });
     const { ok, message } = unwrapResult(stdout);
@@ -60,8 +103,8 @@ async function invoke(exportName, env = {}) {
   }
 }
 
-async function invokeExpectingError(exportName, env = {}) {
-  const { args, hostTmp } = await wasmtimeArgs(env, `${exportName}()`);
+async function invokeExpectingError(exportName, env = {}, invokeArgs = '') {
+  const { args, hostTmp } = await wasmtimeArgs(env, `${exportName}(${invokeArgs})`);
   try {
     const { stdout } = await run('wasmtime', args, { env: { ...process.env, ...env }, maxBuffer: 16 * 1024 * 1024 });
     const { ok, message } = unwrapResult(stdout);
@@ -82,10 +125,30 @@ const actualStacks = await invoke('list-stacks');
 assert.deepEqual(actualStacks, expectedStacks);
 console.log('list-stacks matches the Node.js reference stack list');
 
-const expectedInit = await init();
-const actualInit = await invoke('init');
-assert.deepEqual(actualInit, expectedInit);
-console.log('init matches the Node.js reference cdk init scaffold');
+// `init()` writes its scaffolded files to `cwd` for real (see `src/init.mjs`);
+// called directly here under plain Node, that's a scratch dir we clean up
+// ourselves, not the `wasmtime`-mounted `/tmp` the component below writes to.
+// The WIT `init` export takes three `option<string>` params (`template-type`,
+// `language`, `project-name`); wasmtime's `--invoke` needs an explicit
+// `none`/`some(...)` for each, even when relying on `init.mjs`'s own
+// defaults. Exercises every template-type/language combination
+// `generate-init-templates.mjs` found under the installed `aws-cdk`
+// package, not a fixed list, so this automatically covers any the real CLI
+// adds later.
+for (const [templateType, languages] of Object.entries(generatedInitTemplates.templates)) {
+  for (const language of Object.keys(languages)) {
+    const initScratchDir = await mkdtemp(join(tmpdir(), 'aws-cdk-init-reference-'));
+    const expectedInit = await init({ cwd: initScratchDir, templateType, language });
+    await rm(initScratchDir, { recursive: true, force: true });
+    const actualInit = await invoke('init', {}, `some("${templateType}"), some("${language}"), none`);
+    assert.deepEqual(actualInit, expectedInit);
+    console.log(`init matches the Node.js reference cdk init ${templateType} --language ${language} scaffold`);
+  }
+}
+
+const unsupportedLanguageError = await invokeExpectingError('init', {}, 'some("lib"), some("python"), none');
+assert.match(unsupportedLanguageError, /language is not supported for/);
+console.log('init with an unsupported template-type/language combination returns a graceful err(...):', unsupportedLanguageError);
 
 const actualVersion = await invoke('version');
 assert.equal(actualVersion, awsCdkLibPackageJson.version);

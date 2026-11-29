@@ -4,6 +4,13 @@ import { fileURLToPath } from 'node:url';
 import { componentWitMetadataForWorld } from '@bytecodealliance/jco-transpile';
 import { componentize } from '@bytecodealliance/componentize-js';
 import { transpile } from '@bytecodealliance/jco';
+import { writeGeneratedInitTemplates } from './generate-init-templates.mjs';
+
+// Must run before bundling: `src/init.mjs` imports the file this writes, so
+// Rolldown needs it on disk before it can resolve that import. This is also
+// what keeps `init`'s templates from going stale — see
+// `generate-init-templates.mjs` for why.
+await writeGeneratedInitTemplates();
 
 // jco's own bundler (Rolldown-based, used internally by `jco componentize
 // --bundle`) isn't part of its public API (see jco's package.json "exports" —
@@ -119,19 +126,12 @@ const { component } = await componentize({
 await writeFile(componentPath, component);
 console.log(`Created Preview 2 aws-cdk component (${component.byteLength} bytes): ${componentPath}`);
 
-// `optimize: true` runs wasm-opt with its default `-Oz` recipe, which only
-// shaves ~1% off this component's core Wasm modules: the bulk of its size
-// is Wizer-snapshotted JS engine/heap state, not Wasm instructions, so it
-// isn't something wasm-opt's code-level passes can shrink much further
-// (confirmed by comparing against a much more aggressive wasm-opt flag set,
-// which recovered under 1 KB more for 100x the build time).
 const { files } = await transpile(component, {
   name: 'aws-cdk',
   asyncMode: 'jspi',
   asyncWasiImports: true,
   asyncWasiExports: true,
   instantiation: "async",
-  optimize: true,
   quiet: true,
   bindgenEnableWasmExnref: true,
 });

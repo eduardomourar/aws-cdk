@@ -21,7 +21,8 @@
     "test": "node ./scripts/test.mjs",
     "build": "node ./scripts/build.mjs",
     "test:wasm": "node ./scripts/test-wasm.mjs",
-    "test:browser": "node ./scripts/test-browser.mjs"
+    "test:browser": "node ./scripts/test-browser.mjs",
+    "generate-init-templates": "node ./scripts/generate-init-templates.mjs"
   },
   "dependencies": {
     "aws-cdk-lib": "2.278.0",
@@ -30,6 +31,7 @@
   "devDependencies": {
     "@bytecodealliance/componentize-js": "0.24.0",
     "@bytecodealliance/jco": "1.42.0",
-    "@noble/hashes": "1.8.0"
+    "@noble/hashes": "1.8.0",
+    "aws-cdk": "2.1149.0"
   }
 }
