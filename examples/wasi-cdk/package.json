@@ -1,5 +1,5 @@
 {
-  "name": "aws-cdk-wasi-synth-prototype",
+  "name": "aws-cdk-wasi",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,13 +14,8 @@
     "constructs": "10.5.0"
   },
   "devDependencies": {
-    "@babel/core": "7.29.7",
-    "@babel/plugin-transform-unicode-property-regex": "7.29.7",
     "@bytecodealliance/componentize-js": "0.24.0",
     "@bytecodealliance/jco": "1.42.0",
-    "@noble/hashes": "1.8.0",
-    "esbuild": "0.28.2",
-    "esbuild-plugins-node-modules-polyfill": "1.8.3",
-    "memfs": "4.80.1"
+    "@noble/hashes": "1.8.0"
   }
 }

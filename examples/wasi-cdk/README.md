@@ -41,7 +41,7 @@ value on success / a thrown `ComponentError` on failure when calling the
 |---|---|---|
 | `synthesize` | `cdk synth` | Synthesizes the app, returns its stack name and CloudFormation template. |
 | `list-stacks` | `cdk ls` | Returns the app's stack names. |
-| `init` | `cdk init app --language typescript` | Scaffolds the project's files (through the in-memory `memfs` shim), with the same placeholder substitution the real CLI does. |
+| `init` | `cdk init app --language typescript` | Scaffolds the project's files (through real `wasi:filesystem` calls — see Scope), with the same placeholder substitution the real CLI does. |
 | `deploy` | `cdk deploy` | Synthesizes the app, then runs CreateChangeSet → poll → ExecuteChangeSet → poll → DescribeStacks against `CFN_ENDPOINT`. |
 | `diff` | `cdk diff` | Compares the local template against the deployed one (via GetTemplate) and reports added/removed/modified logical resource IDs. |
 | `destroy` | `cdk destroy` | Runs DeleteStack → poll DescribeStacks until the stack is gone. |
@@ -65,14 +65,20 @@ npm run test:browser # runs every export via the transpiled dist/browser/aws-cdk
 ```
 
 `npm run build` (`scripts/build.mjs`) runs two steps:
-1. Bundles `src/aws-cdk-entry.mjs` with esbuild (minified, guest shims for
-   `node:fs`, `node:fs/promises`, `node:crypto`, `node:perf_hooks`,
-   `node:zlib`, `node:stream`, `@aws/cloudformation-validate`, and
-   `process` — see Scope) and hands the result to ComponentizeJS along with
-   `wit/aws-cdk/world.wit`, which declares an explicit `wasi:cli/environment`
-   import (needed for `CFN_ENDPOINT`; not auto-wired by ComponentizeJS the
-   way `fetch`/`crypto` are) plus its vendored WASI 0.2.12 dependency
-   packages in `wit/aws-cdk/deps/`. Output: `dist/aws-cdk.wasm`.
+1. Bundles `src/aws-cdk-entry.mjs` with jco's own Rolldown-based bundler
+   (`bundleComponentSource`/`nodeBuiltinPlugin` — internal to
+   `@bytecodealliance/jco`, not part of its public API; see
+   `.agents/jco-node-builtin-overrides.md`), with guest shims for
+   `node:crypto`, `node:perf_hooks`, `node:zlib`, `node:stream`,
+   `node:os`, `node:child_process`, `node:process`,
+   `@aws/cloudformation-validate`, and `node:fs`/`node:fs/promises` — see
+   Scope — then hands the bundled source to ComponentizeJS along with
+   `wit/aws-cdk/world.wit`, which declares explicit `wasi:cli/environment`
+   and `wasi:filesystem/{types,preopens}` imports (needed for `CFN_ENDPOINT`
+   and real filesystem access respectively; not auto-wired by
+   ComponentizeJS the way `fetch`/`crypto` are) plus its vendored WASI
+   0.2.12 dependency packages in `wit/aws-cdk/deps/`. Output:
+   `dist/aws-cdk.wasm`.
 2. Calls `@bytecodealliance/jco`'s `transpile()` on that component
    (`asyncMode: 'jspi'`, `asyncWasiImports`/`asyncWasiExports` enabled,
    `optimize: true`) to produce `dist/browser/`: an ES module (`aws-cdk.js`)
@@ -87,9 +93,11 @@ npm run test:browser # runs every export via the transpiled dist/browser/aws-cdk
 
 `npm run test:wasm`:
 - Invokes `synthesize`, `list-stacks`, and `init` under
-  `wasmtime run -S http=y` (`http=y` is required because ComponentizeJS's
-  Preview 2 runtime imports `wasi:http` unconditionally, even for exports
-  that never call `fetch`) and asserts each matches the Node.js reference
+  `wasmtime run -S http=y --dir <fresh-host-tmp-dir>::/tmp` (`http=y` is
+  required because ComponentizeJS's Preview 2 runtime imports `wasi:http`
+  unconditionally, even for exports that never call `fetch`; `--dir` is
+  required because `src/synth.mjs`/`init.mjs` write real temporary files
+  through `wasi:filesystem` — see Scope) and asserts each matches the Node.js reference
   output byte-for-byte. `init`'s output has also been diffed directly
   against the real files in `cdk-ts-workshop`: 10 of 11 generated files are
   byte-identical to what `cdk init` actually produced; the one exception,
@@ -118,28 +126,35 @@ accept loop runs on that same main thread, so the request and the server
 would deadlock against each other. `wasi:cli/environment` is also
 snapshotted the first time the component reads it, so `CFN_ENDPOINT` has to
 be set before `import()`-ing the module, not merely before calling
-`bootstrap`/`deploy`/`diff`/`destroy`.
+`bootstrap`/`deploy`/`diff`/`destroy`. Likewise, `preview2-shim`'s
+filesystem needs a preopen registered (`_addPreopen('/tmp', ...)`) before
+the module is imported, the same way `--dir` works for `wasmtime`.
 
 ## Size
 
-`dist/aws-cdk.wasm` is about 69 MB. Most of that is fixed cost — the
+`dist/aws-cdk.wasm` is about 67 MB. Most of that is fixed cost — the
 StarlingMonkey JS engine plus whatever of `aws-cdk-lib`'s module graph is
 reachable from `aws-cdk-lib/core`, `aws-sns`, `aws-sns-subscriptions`, and
 `aws-sqs` gets evaluated into the component's Wizer snapshot regardless of
-which of our own exports actually run — the minified source bundle itself is
-only ~5 MB. Two changes measurably shrink it:
+which of our own exports actually run — the bundled source itself is only a
+few MB. What measurably shrinks it:
 
-- esbuild `minify: true` (plus `treeShaking: true`): ~84.7 MB → ~78.2 MB.
-- Shimming three dependencies that are statically reachable but never
-  actually invoked by any code path this component exercises: `node:zlib`
-  and `node:stream` (pulled in by `aws-cdk-lib`'s analytics-metadata
-  encoding and `graceful-fs`'s legacy stream support, respectively — both
-  dead code here since `src/synth.mjs` never triggers a `CDKMetadata`
-  resource or a streaming `fs` call) and `@aws/cloudformation-validate`
-  (the native validation engine `builtinCloudFormationValidation: false`
-  ensures is never initialized). Stubbing these: ~78.2 MB → ~69.4 MB.
+- Shimming dependencies that are statically reachable but never actually
+  invoked by any code path this component exercises: `node:zlib` and
+  `node:stream` (pulled in by `aws-cdk-lib`'s analytics-metadata encoding
+  and `graceful-fs`'s legacy stream support, respectively — both dead code
+  here since `src/synth.mjs` never triggers a `CDKMetadata` resource or a
+  streaming `fs` call), `node:os` and `node:child_process` (platform checks
+  and asset-bundling shell-outs this prototype's app never reaches), and
+  `@aws/cloudformation-validate` (the native validation engine
+  `builtinCloudFormationValidation: false` ensures is never initialized).
+- `transpile`'s `optimize: true` runs wasm-opt's default `-Oz` recipe on
+  `dist/browser/`'s core Wasm modules, which only shaves about 1% off their
+  size — most of what's there is Wizer-snapshotted JS engine/heap state,
+  not Wasm instructions, so wasm-opt's code-level passes don't have much to
+  work with (confirmed: a much more aggressive flag set recovered under
+  1 KB more for roughly 100x the build time).
 
-Together, about an 18% reduction from the unminified, unshimmed baseline.
 Further reduction would mean trimming `aws-cdk-lib`'s own reachable module
 graph (e.g. `region-info`'s ~1.4 MB generated region table), which isn't
 something this prototype's import surface controls.
@@ -151,8 +166,14 @@ something this prototype's import surface controls.
 - It synthesizes one stack and returns its stack name and CloudFormation
   template, not the complete cloud assembly.
 - Lambda assets, context lookups, and AWS credentials are out of scope.
-- The app's own filesystem access goes through an in-memory `memfs` shim
-  (`src/shims/fs.mjs`); nothing is written to a real filesystem.
+- The app's own filesystem access (`mkdtemp`/`readFile`/`writeFile`/`mkdir`/
+  `rm`, used by `src/synth.mjs`/`init.mjs`) goes through
+  `src/shims/fs.mjs`/`fs-promises.mjs`/`fs-wasi-core.mjs`, which call
+  `wasi:filesystem/preopens` and `wasi:filesystem/types` directly — real
+  WASI filesystem calls, not an in-memory shim, scoped to a single `/tmp`
+  preopen. `wasmtime` needs `--dir <host-dir>::/tmp` to supply it; see Run.
+  Only the specific operations those two files use are implemented; this is
+  not a general-purpose `fs` polyfill.
 - `node:crypto` is shimmed with `@noble/hashes` (md5, sha1, sha256) — only
   the digests CDK core synthesis uses. Any other digest will throw.
 - The built-in CloudFormation Validate plugin
@@ -185,8 +206,8 @@ something this prototype's import surface controls.
   `aws-cdk/lib/commands/init/init.js`'s `expandPlaceholders` does, against
   vendored copies of the real `app/typescript` template files
   (`src/init-templates/typescript/`, each wrapped as a `.mjs` module
-  exporting a JSON-escaped string so no custom esbuild text loader is
-  needed). The project name is fixed to `cdk-ts-workshop` rather than taken
+  exporting a JSON-escaped string so no bundler-specific text-asset loader
+  is needed). The project name is fixed to `cdk-ts-workshop` rather than taken
   from a target directory argument, and only the `app`/`typescript`
   template is implemented — no `sample-app` template, no other languages,
   no interactive prompts, and no `npm install` after scaffolding.

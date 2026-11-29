@@ -1,55 +1,22 @@
-import { Volume, createFsFromVolume } from 'memfs';
+import * as core from './fs-wasi-core.mjs';
+import * as promises from './fs-promises.mjs';
 
-const volume = new Volume();
-volume.mkdirSync('/tmp', { recursive: true });
-volume.mkdirSync('/dev', { recursive: true });
-
-const fs = createFsFromVolume(volume);
-const promises = fs.promises;
-
-export default fs;
-
+// `graceful-fs` (pulled in by `fs-extra`, itself a lazy dependency of
+// aws-cdk-lib's `App`/`Stack`) calls `fs.existsSync` eagerly at module load,
+// not just when actually used — so the bare, synchronous `node:fs` surface
+// needs to exist even though this prototype's own code only calls the
+// `fs/promises` surface (see `src/synth.mjs`/`init.mjs`).
 export const {
-  access,
-  accessSync,
-  appendFile,
-  appendFileSync,
-  chmod,
-  chmodSync,
-  close,
-  closeSync,
-  constants,
-  copyFile,
-  copyFileSync,
-  createReadStream,
-  createWriteStream,
   existsSync,
-  lstat,
-  lstatSync,
-  mkdir,
-  mkdirSync,
-  mkdtemp,
-  mkdtempSync,
-  open,
-  openSync,
-  readFile,
-  readFileSync,
-  readdir,
-  readdirSync,
-  realpath,
-  realpathSync,
-  rename,
-  renameSync,
-  rmdir,
-  rmdirSync,
-  rm,
-  rmSync,
-  stat,
   statSync,
-  unlink,
-  unlinkSync,
-  writeFile,
+  mkdtempSync,
+  readFileSync,
   writeFileSync,
-} = fs;
+  mkdirSync,
+  readdirSync,
+  rmSync,
+} = core;
 
 export { promises };
+
+export default { ...core, promises };

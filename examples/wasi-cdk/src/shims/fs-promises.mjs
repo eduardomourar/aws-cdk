@@ -1,24 +1,23 @@
-import fs from './fs.mjs';
+import * as core from './fs-wasi-core.mjs';
 
-const promises = fs.promises;
+export async function mkdtemp(prefix) {
+  return core.mkdtempSync(prefix);
+}
 
-export default promises;
+export async function readFile(path, encoding) {
+  return core.readFileSync(path, encoding);
+}
 
-export const {
-  access,
-  appendFile,
-  chmod,
-  copyFile,
-  lstat,
-  mkdir,
-  mkdtemp,
-  readFile,
-  readdir,
-  realpath,
-  rename,
-  rmdir,
-  rm,
-  stat,
-  unlink,
-  writeFile,
-} = promises;
+export async function writeFile(path, data) {
+  return core.writeFileSync(path, data);
+}
+
+export async function mkdir(path, options) {
+  return core.mkdirSync(path, options);
+}
+
+export async function rm(path, options) {
+  return core.rmSync(path, options);
+}
+
+export default { mkdtemp, readFile, writeFile, mkdir, rm };

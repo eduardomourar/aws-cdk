@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { synthesize, list } from '../src/synth.mjs';
@@ -24,38 +27,48 @@ function unwrapResult(stdout) {
   return { ok: tag === 'ok', message: JSON.parse(unquoted) };
 }
 
-async function invoke(exportName, env = {}) {
+// `synth.mjs`/`init.mjs` write through `wasi:filesystem` now (see
+// `src/shims/fs-wasi-core.mjs`), not an in-memory shim, so every invocation
+// needs a real preopen mounted at the guest's `/tmp`.
+async function wasmtimeArgs(env, invokeExpr) {
+  const hostTmp = await mkdtemp(join(tmpdir(), 'aws-cdk-wasmtime-'));
   const envArgs = Object.keys(env).flatMap((name) => ['--env', name]);
-  const { stdout } = await run('wasmtime', [
+  const args = [
     'run',
     '-S', 'http=y',
     '-S', 'inherit-network=y',
+    '--dir', `${hostTmp}::/tmp`,
     ...envArgs,
-    '--invoke', `${exportName}()`,
+    '--invoke', invokeExpr,
     componentPath,
-  ], { env: { ...process.env, ...env }, maxBuffer: 16 * 1024 * 1024 });
+  ];
+  return { args, hostTmp };
+}
 
-  const { ok, message } = unwrapResult(stdout);
-  if (!ok) {
-    throw new Error(`${exportName} returned err: ${message}`);
+async function invoke(exportName, env = {}) {
+  const { args, hostTmp } = await wasmtimeArgs(env, `${exportName}()`);
+  try {
+    const { stdout } = await run('wasmtime', args, { env: { ...process.env, ...env }, maxBuffer: 16 * 1024 * 1024 });
+    const { ok, message } = unwrapResult(stdout);
+    if (!ok) {
+      throw new Error(`${exportName} returned err: ${message}`);
+    }
+    return JSON.parse(message);
+  } finally {
+    await rm(hostTmp, { recursive: true, force: true });
   }
-  return JSON.parse(message);
 }
 
 async function invokeExpectingError(exportName, env = {}) {
-  const envArgs = Object.keys(env).flatMap((name) => ['--env', name]);
-  const { stdout } = await run('wasmtime', [
-    'run',
-    '-S', 'http=y',
-    '-S', 'inherit-network=y',
-    ...envArgs,
-    '--invoke', `${exportName}()`,
-    componentPath,
-  ], { env: { ...process.env, ...env }, maxBuffer: 16 * 1024 * 1024 });
-
-  const { ok, message } = unwrapResult(stdout);
-  assert.equal(ok, false, `expected ${exportName} to return err, got ok: ${message}`);
-  return message;
+  const { args, hostTmp } = await wasmtimeArgs(env, `${exportName}()`);
+  try {
+    const { stdout } = await run('wasmtime', args, { env: { ...process.env, ...env }, maxBuffer: 16 * 1024 * 1024 });
+    const { ok, message } = unwrapResult(stdout);
+    assert.equal(ok, false, `expected ${exportName} to return err, got ok: ${message}`);
+    return message;
+  } finally {
+    await rm(hostTmp, { recursive: true, force: true });
+  }
 }
 
 const expectedSynth = await synthesize();
