@@ -3,9 +3,13 @@
 // whole StarlingMonkey instance with an opaque `unreachable` trap and no
 // error detail reaching the host. Catching here and throwing a string lets
 // componentize-js's generated bindings lift it into the `err` case instead.
+// A result that's already a string (e.g. `version`) is returned as-is
+// rather than JSON-quoted, since it needs no further encoding to fit the
+// WIT `string` success type.
 async function asResult(run) {
   try {
-    return JSON.stringify(await run());
+    const result = await run();
+    return typeof result === 'string' ? result : JSON.stringify(result);
   } catch (error) {
     throw error instanceof Error ? error.message : String(error);
   }

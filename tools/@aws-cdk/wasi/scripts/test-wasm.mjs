@@ -97,7 +97,14 @@ async function invoke(exportName, env = {}, invokeArgs = '') {
     if (!ok) {
       throw new Error(`${exportName} returned err: ${message}`);
     }
-    return JSON.parse(message);
+    // Mirrors `asResult` in `src/aws-cdk-entry.mjs`: most exports' success
+    // payload is JSON (an object/array), but `version`'s is a plain string
+    // returned as-is, not JSON-quoted — so it isn't valid JSON to parse.
+    try {
+      return JSON.parse(message);
+    } catch {
+      return message;
+    }
   } finally {
     await rm(hostTmp, { recursive: true, force: true });
   }

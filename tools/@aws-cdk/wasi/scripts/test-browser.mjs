@@ -98,7 +98,10 @@ try {
     }
   }
 
-  const actualVersion = JSON.parse(await root.version());
+  // Unlike the other exports, `version`'s success payload is a plain
+  // string returned as-is by `asResult` (see `src/aws-cdk-entry.mjs`), not
+  // JSON-quoted, so it needs no `JSON.parse` here.
+  const actualVersion = await root.version();
   assert.equal(actualVersion, awsCdkLibPackageJson.version);
   console.log('version (browser glue code, no wasmtime) matches the aws-cdk-lib dependency version:', actualVersion);
 
