@@ -59,3 +59,10 @@ export async function bootstrap() {
     return bootstrapEnvironment();
   });
 }
+
+export async function version() {
+  return asResult(async () => {
+    const { default: awsCdkLibPackageJson } = await import('aws-cdk-lib/package.json', { with: { type: 'json' } });
+    return awsCdkLibPackageJson.version;
+  });
+}

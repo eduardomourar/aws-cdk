@@ -1,7 +1,7 @@
 # aws-cdk as a WASI Preview 2 component
 
 This prototype compiles a working subset of the `cdk` CLI — `synth`, `ls`,
-`init`, `deploy`, `diff`, `destroy`, and `bootstrap` — into a single
+`init`, `deploy`, `diff`, `destroy`, `bootstrap`, and `--version` — into a single
 WebAssembly Preview 2 component, `dist/aws-cdk.wasm`, built with
 [ComponentizeJS](https://github.com/bytecodealliance/componentize-js). The
 build then runs [`jco`](https://github.com/bytecodealliance/jco)'s
@@ -46,9 +46,10 @@ value on success / a thrown `ComponentError` on failure when calling the
 | `diff` | `cdk diff` | Compares the local template against the deployed one (via GetTemplate) and reports added/removed/modified logical resource IDs. |
 | `destroy` | `cdk destroy` | Runs DeleteStack → poll DescribeStacks until the stack is gone. |
 | `bootstrap` | `cdk bootstrap` | Runs the same CreateChangeSet/poll/Execute/poll sequence as `deploy`, against the real `CDKToolkit` bootstrap template instead of the app. |
+| `version` | `cdk --version` | Returns the `aws-cdk-lib` version this component was built against. |
 
-`synthesize`, `list-stacks`, and `init` are pure synthesis/templating with no
-network access. `deploy`, `diff`, `destroy`, and `bootstrap` read
+`synthesize`, `list-stacks`, `init`, and `version` are pure synthesis/templating
+with no network access. `deploy`, `diff`, `destroy`, and `bootstrap` read
 `CFN_ENDPOINT` (via an explicit `wasi:cli/environment` import — see Scope)
 and talk to it over plain HTTP; nothing in this component signs requests or
 reaches real AWS.

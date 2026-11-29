@@ -12,7 +12,12 @@ import { transpile } from '@bytecodealliance/jco';
 // restriction does not block for non-bare-specifier imports. This is
 // unsupported surface: it can break on any jco version bump. Tracked for an
 // upstream ask in .agents/jco-node-builtin-overrides.md.
-const jcoDist = fileURLToPath(new URL('../node_modules/@bytecodealliance/jco/dist/', import.meta.url));
+//
+// `jcoDist` is derived from resolving jco's public entry point (via Node's
+// own module resolution, through `import.meta.resolve`) rather than a
+// relative `node_modules` path, since this is a yarn workspace package and
+// `@bytecodealliance/jco` may be hoisted to a node_modules above this one.
+const jcoDist = fileURLToPath(new URL('./', import.meta.resolve('@bytecodealliance/jco')));
 const { bundleComponentSource } = await import(`${jcoDist}bundle.js`);
 const { nodeBuiltinPlugin } = await import(`${jcoDist}node-builtins/index.js`);
 
@@ -26,6 +31,7 @@ const perfHooksShimPath = fileURLToPath(new URL('../src/shims/perf-hooks.mjs', i
 const zlibShimPath = fileURLToPath(new URL('../src/shims/zlib.mjs', import.meta.url));
 const streamShimPath = fileURLToPath(new URL('../src/shims/stream.mjs', import.meta.url));
 const osShimPath = fileURLToPath(new URL('../src/shims/os.mjs', import.meta.url));
+const constantsShimPath = fileURLToPath(new URL('../src/shims/constants.mjs', import.meta.url));
 const childProcessShimPath = fileURLToPath(new URL('../src/shims/child-process.mjs', import.meta.url));
 const cloudformationValidateShimPath = fileURLToPath(new URL('../src/shims/cloudformation-validate.mjs', import.meta.url));
 const processShimPath = fileURLToPath(new URL('../src/shims/process.mjs', import.meta.url));
@@ -72,6 +78,8 @@ const shimAliasPlugin = {
       'node:stream': streamShimPath,
       os: osShimPath,
       'node:os': osShimPath,
+      constants: constantsShimPath,
+      'node:constants': constantsShimPath,
       child_process: childProcessShimPath,
       'node:child_process': childProcessShimPath,
       process: processShimPath,

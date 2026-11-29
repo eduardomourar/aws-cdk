@@ -92,9 +92,9 @@ export function readFileSync(path, encoding) {
   try {
     const chunks = [];
     let totalLength = 0;
-    let offset = 0n;
+    let offset = BigInt(0);
     for (;;) {
-      const [bytes, eof] = descriptor.read(65536n, offset);
+      const [bytes, eof] = descriptor.read(BigInt(65536), offset);
       if (bytes.length > 0) {
         chunks.push(bytes);
         totalLength += bytes.length;
@@ -116,7 +116,7 @@ export function writeFileSync(path, data) {
   const descriptor = root.openAt({}, relativePath(path), { create: true, truncate: true }, { write: true });
   try {
     const bytes = typeof data === 'string' ? encoder.encode(data) : data;
-    let offset = 0n;
+    let offset = BigInt(0);
     while (offset < BigInt(bytes.length)) {
       const written = descriptor.write(bytes.subarray(Number(offset)), offset);
       offset += written;

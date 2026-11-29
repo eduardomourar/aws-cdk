@@ -11,4 +11,5 @@ world browser-aws-cdk {
   export diff: func() -> result<string, string>;
   export destroy: func() -> result<string, string>;
   export bootstrap: func() -> result<string, string>;
+  export version: func() -> result<string, string>;
 }

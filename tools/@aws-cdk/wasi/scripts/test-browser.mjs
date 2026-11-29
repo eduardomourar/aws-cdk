@@ -1,44 +1,61 @@
 import assert from 'node:assert/strict';
-import { execFile, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { _addPreopen } from '@bytecodealliance/preview2-shim/filesystem';
+import { WASIShim } from '@bytecodealliance/preview2-shim/instantiation';
 import { synthesize, list } from '../src/synth.mjs';
 import { init } from '../src/init.mjs';
+import awsCdkLibPackageJson from 'aws-cdk-lib/package.json' with { type: 'json' };
 
-const run = promisify(execFile);
 const mockServerPath = fileURLToPath(new URL('./mock-cfn-server.mjs', import.meta.url));
-const browserEntryPath = fileURLToPath(new URL('../dist/browser/aws-cdk.js', import.meta.url));
+const browserOutDirUrl = new URL('../dist/browser/', import.meta.url);
+const browserEntryPath = fileURLToPath(new URL('aws-cdk.js', browserOutDirUrl));
+const { instantiate } = await import(browserEntryPath);
 
-// `synth.mjs`/`init.mjs` write through `wasi:filesystem` now (see
-// `src/shims/fs-wasi-core.mjs`), so preview2-shim needs a real preopen
-// mounted at the guest's `/tmp`, the same as `--dir <host>::/tmp` does for
-// wasmtime.
-_addPreopen('/tmp', await mkdtemp(join(tmpdir(), 'aws-cdk-browser-')));
+// `build.mjs` transpiles with `instantiation: "async"`, so the component has
+// no self-wiring convenience exports — only this low-level `instantiate()`.
+// Each core Wasm module only needs compiling once; every instance below
+// reuses the same compiled `WebAssembly.Module`s.
+const coreModuleCache = new Map();
+function getCoreModule(path) {
+  if (!coreModuleCache.has(path)) {
+    coreModuleCache.set(path, readFile(new URL(path, browserOutDirUrl)).then((bytes) => WebAssembly.compile(bytes)));
+  }
+  return coreModuleCache.get(path);
+}
 
-// `wasi:cli/environment` is snapshotted once per process (preview2-shim
-// reads it when its cli shim module loads), so the "CFN_ENDPOINT unset"
-// case needs its own fresh process rather than reusing this one.
-const { stdout: errorCheckOutput } = await run('node', ['-e', `
-  import('${browserEntryPath}').then(async (mod) => {
-    try {
-      await mod.deploy();
-      console.log('UNEXPECTED_SUCCESS');
-    } catch (error) {
-      console.log(error.message);
-    }
-  });
-`]);
-assert.equal(
-  errorCheckOutput.trim(),
-  'CFN_ENDPOINT must be set to the CloudFormation-compatible endpoint to use',
-);
-console.log('deploy with no CFN_ENDPOINT (browser glue code, no wasmtime) throws a ComponentError, not a crash');
+// `WASIShim`'s `sandbox` isolates env/preopens per instance (unlike the old
+// `_addPreopen`/global-env model), so each test instance gets its own `/tmp`
+// and `CFN_ENDPOINT` without needing a fresh process.
+async function instantiateComponent(env = {}) {
+  const hostTmp = await mkdtemp(join(tmpdir(), 'aws-cdk-browser-'));
+  const shim = new WASIShim({ sandbox: { preopens: { '/tmp': hostTmp }, env, enableNetwork: true } });
+  // `dist/browser/aws-cdk.js` destructures `imports["wasi:cli/environment"]`
+  // etc. with no version suffix (the `@0.2.12`/`@0.2.10` suffixes in
+  // `dist/browser/aws-cdk.d.ts`'s `ImportObject` type describe the WIT
+  // interfaces, not these runtime object keys), so no `asVersion` is passed.
+  const importObject = shim.getImportObject();
+  return instantiate(getCoreModule, importObject);
+}
+
+{
+  const root = await instantiateComponent();
+  // `root.deploy()` throws synchronously here rather than returning a
+  // rejected promise, so `assert.rejects` (which only catches async
+  // rejection) doesn't apply. Not disposed via `root._util.stop()`: an
+  // aborted `deploy()` leaves a dangling poll resource that `stop()` then
+  // refuses to drop, which isn't a problem the process exiting won't also
+  // resolve.
+  assert.throws(
+    () => root.deploy(),
+    (error) => error.message === 'CFN_ENDPOINT must be set to the CloudFormation-compatible endpoint to use',
+  );
+  console.log('deploy with no CFN_ENDPOINT (browser glue code, no wasmtime) throws a ComponentError, not a crash');
+}
 
 // The transpiled component's sync/jspi WASI calls block this process's main
 // thread while they run, so the mock CloudFormation server has to live in
@@ -46,43 +63,44 @@ console.log('deploy with no CFN_ENDPOINT (browser glue code, no wasmtime) throws
 // against the server's own blocked event loop.
 const mockServer = spawn('node', [mockServerPath], { stdio: ['ignore', 'pipe', 'inherit'] });
 const [mockUrl] = await once(createInterface({ input: mockServer.stdout }), 'line');
-// `wasi:cli/environment` is snapshotted when the component first reads it, so
-// CFN_ENDPOINT must be set before importing, not merely before calling bootstrap.
-process.env.CFN_ENDPOINT = mockUrl;
 
 try {
-  const mod = await import(browserEntryPath);
+  const root = await instantiateComponent({ CFN_ENDPOINT: mockUrl });
 
   const expectedSynth = await synthesize();
-  const actualSynth = JSON.parse(await mod.synthesize());
+  const actualSynth = JSON.parse(await root.synthesize());
   assert.deepEqual(actualSynth, expectedSynth);
   console.log('synthesize (browser glue code, no wasmtime) matches the Node.js reference synthesis');
 
   const expectedStacks = await list();
-  const actualStacks = JSON.parse(await mod.listStacks());
+  const actualStacks = JSON.parse(await root.listStacks());
   assert.deepEqual(actualStacks, expectedStacks);
   console.log('listStacks (browser glue code, no wasmtime) matches the Node.js reference stack list');
 
   const expectedInit = await init();
-  const actualInit = JSON.parse(await mod.init());
+  const actualInit = JSON.parse(await root.init());
   assert.deepEqual(actualInit, expectedInit);
   console.log('init (browser glue code, no wasmtime) matches the Node.js reference cdk init scaffold');
 
-  const bootstrapResult = JSON.parse(await mod.bootstrap());
+  const actualVersion = JSON.parse(await root.version());
+  assert.equal(actualVersion, awsCdkLibPackageJson.version);
+  console.log('version (browser glue code, no wasmtime) matches the aws-cdk-lib dependency version:', actualVersion);
+
+  const bootstrapResult = JSON.parse(await root.bootstrap());
   assert.equal(bootstrapResult.stackName, 'CDKToolkit');
   assert.equal(bootstrapResult.stackStatus, 'CREATE_COMPLETE');
   console.log('bootstrap (browser glue code, no wasmtime) created the CDKToolkit stack:', bootstrapResult);
 
-  const deployResult = JSON.parse(await mod.deploy());
+  const deployResult = JSON.parse(await root.deploy());
   assert.equal(deployResult.stackName, 'CdkTsWorkshopStack');
   assert.equal(deployResult.stackStatus, 'CREATE_COMPLETE');
   console.log('deploy (browser glue code, no wasmtime) created the app stack:', deployResult);
 
-  const diffResult = JSON.parse(await mod.diff());
+  const diffResult = JSON.parse(await root.diff());
   assert.equal(diffResult.hasChanges, false);
   console.log('diff (browser glue code, no wasmtime) reports no changes after deploy:', diffResult);
 
-  const destroyResult = JSON.parse(await mod.destroy());
+  const destroyResult = JSON.parse(await root.destroy());
   assert.equal(destroyResult.stackStatus, 'DELETE_COMPLETE');
   console.log('destroy (browser glue code, no wasmtime) removed the app stack:', destroyResult);
 } finally {

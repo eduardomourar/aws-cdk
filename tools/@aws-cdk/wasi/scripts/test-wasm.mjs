@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { synthesize, list } from '../src/synth.mjs';
 import { init } from '../src/init.mjs';
 import { startMockCloudFormation } from './mock-cfn-server.mjs';
+import awsCdkLibPackageJson from 'aws-cdk-lib/package.json' with { type: 'json' };
 
 const run = promisify(execFile);
 const componentPath = fileURLToPath(new URL('../dist/aws-cdk.wasm', import.meta.url));
@@ -85,6 +86,10 @@ const expectedInit = await init();
 const actualInit = await invoke('init');
 assert.deepEqual(actualInit, expectedInit);
 console.log('init matches the Node.js reference cdk init scaffold');
+
+const actualVersion = await invoke('version');
+assert.equal(actualVersion, awsCdkLibPackageJson.version);
+console.log('version matches the aws-cdk-lib dependency version:', actualVersion);
 
 const missingEndpointError = await invokeExpectingError('deploy');
 assert.equal(missingEndpointError, 'CFN_ENDPOINT must be set to the CloudFormation-compatible endpoint to use');
