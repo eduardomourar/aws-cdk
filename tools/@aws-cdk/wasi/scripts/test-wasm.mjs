@@ -122,15 +122,36 @@ async function invokeExpectingError(exportName, env = {}, invokeArgs = '') {
   }
 }
 
+// `synthesize`/`list-stacks` take the same `stack-name: option<string>`
+// `cdk synth`/`cdk ls`'s `STACKS..` positional selects in the real CLI;
+// this app only ever has the one fixed stack (see `src/synth.mjs`), so a
+// selector either matches it or produces the same "no such stack" error
+// the real CDK library would for any other mismatched name.
 const expectedSynth = await synthesize();
-const actualSynth = await invoke('synthesize');
+const actualSynth = await invoke('synthesize', {}, 'none');
 assert.deepEqual(actualSynth, expectedSynth);
 console.log('synthesize matches the Node.js reference synthesis');
 
+const actualSynthByName = await invoke('synthesize', {}, 'some("CdkTsWorkshopStack")');
+assert.deepEqual(actualSynthByName, expectedSynth);
+console.log('synthesize with a matching stack-name selector matches the Node.js reference synthesis');
+
+const synthUnknownStackError = await invokeExpectingError('synthesize', {}, 'some("Bogus")');
+assert.match(synthUnknownStackError, /Unable to find stack/);
+console.log('synthesize with an unknown stack-name selector returns a graceful err(...):', synthUnknownStackError);
+
 const expectedStacks = await list();
-const actualStacks = await invoke('list-stacks');
+const actualStacks = await invoke('list-stacks', {}, 'none');
 assert.deepEqual(actualStacks, expectedStacks);
 console.log('list-stacks matches the Node.js reference stack list');
+
+const actualStacksByName = await invoke('list-stacks', {}, 'some("CdkTsWorkshopStack")');
+assert.deepEqual(actualStacksByName, expectedStacks);
+console.log('list-stacks with a matching stack-name selector matches the Node.js reference stack list');
+
+const listUnknownStackError = await invokeExpectingError('list-stacks', {}, 'some("Bogus")');
+assert.match(listUnknownStackError, /no stack found matching/);
+console.log('list-stacks with an unknown stack-name selector returns a graceful err(...):', listUnknownStackError);
 
 // `init()` writes its scaffolded files to `cwd` for real (see `src/init.mjs`);
 // called directly here under plain Node, that's a scratch dir we clean up
@@ -161,43 +182,61 @@ const actualVersion = await invoke('version');
 assert.equal(actualVersion, awsCdkLibPackageJson.version);
 console.log('version matches the aws-cdk-lib dependency version:', actualVersion);
 
-const missingEndpointError = await invokeExpectingError('deploy');
+const missingEndpointError = await invokeExpectingError('deploy', {}, 'none');
 assert.equal(missingEndpointError, 'CFN_ENDPOINT must be set to the CloudFormation-compatible endpoint to use');
 console.log('deploy with no CFN_ENDPOINT returns a graceful err(...), not an unreachable trap');
 
 const mock = await startMockCloudFormation();
 try {
-  const bootstrapResult = await invoke('bootstrap', { CFN_ENDPOINT: mock.url });
+  // `bootstrap` takes `toolkit-stack-name: option<string>`, mirroring the
+  // real CLI's `--toolkit-stack-name`: deploys the bootstrap stack under a
+  // name other than the default `CDKToolkit`.
+  const customBootstrapResult = await invoke('bootstrap', { CFN_ENDPOINT: mock.url }, 'some("MyToolkit")');
+  assert.equal(customBootstrapResult.stackName, 'MyToolkit');
+  assert.equal(customBootstrapResult.stackStatus, 'CREATE_COMPLETE');
+  console.log('bootstrap with a custom toolkit-stack-name created that stack instead of CDKToolkit:', customBootstrapResult);
+
+  const bootstrapResult = await invoke('bootstrap', { CFN_ENDPOINT: mock.url }, 'none');
   assert.equal(bootstrapResult.stackName, 'CDKToolkit');
   assert.equal(bootstrapResult.changeSetStatus, 'CREATE_COMPLETE');
   assert.equal(bootstrapResult.stackStatus, 'CREATE_COMPLETE');
   assert.equal(bootstrapResult.resourceCount, 14);
   console.log('bootstrap created the CDKToolkit stack on the mock CloudFormation endpoint:', bootstrapResult);
 
-  const diffBeforeDeploy = await invoke('diff', { CFN_ENDPOINT: mock.url });
+  // `deploy`/`diff`/`destroy` take the same `stack-name: option<string>`
+  // selector as `synthesize`/`list-stacks` above.
+  const deployUnknownStackError = await invokeExpectingError('deploy', { CFN_ENDPOINT: mock.url }, 'some("Bogus")');
+  assert.match(deployUnknownStackError, /Unable to find stack/);
+  console.log('deploy with an unknown stack-name selector returns a graceful err(...):', deployUnknownStackError);
+
+  const diffBeforeDeploy = await invoke('diff', { CFN_ENDPOINT: mock.url }, 'some("CdkTsWorkshopStack")');
   assert.equal(diffBeforeDeploy.stackName, 'CdkTsWorkshopStack');
   assert.equal(diffBeforeDeploy.hasChanges, true);
   assert.equal(diffBeforeDeploy.adds.length, 4);
   assert.deepEqual(diffBeforeDeploy.removes, []);
   console.log('diff on a non-existent stack reports every resource as an add:', diffBeforeDeploy);
 
-  const deployResult = await invoke('deploy', { CFN_ENDPOINT: mock.url });
+  const deployResult = await invoke('deploy', { CFN_ENDPOINT: mock.url }, 'none');
   assert.equal(deployResult.stackName, 'CdkTsWorkshopStack');
   assert.equal(deployResult.changeSetStatus, 'CREATE_COMPLETE');
   assert.equal(deployResult.stackStatus, 'CREATE_COMPLETE');
   assert.equal(deployResult.resourceCount, 4);
   console.log('deploy created the stack on the mock CloudFormation endpoint:', deployResult);
 
-  const diffAfterDeploy = await invoke('diff', { CFN_ENDPOINT: mock.url });
+  const diffAfterDeploy = await invoke('diff', { CFN_ENDPOINT: mock.url }, 'none');
   assert.equal(diffAfterDeploy.hasChanges, false);
   console.log('diff after deploy reports no changes:', diffAfterDeploy);
 
-  const destroyResult = await invoke('destroy', { CFN_ENDPOINT: mock.url });
+  const destroyUnknownStackError = await invokeExpectingError('destroy', { CFN_ENDPOINT: mock.url }, 'some("Bogus")');
+  assert.match(destroyUnknownStackError, /Unable to find stack/);
+  console.log('destroy with an unknown stack-name selector returns a graceful err(...):', destroyUnknownStackError);
+
+  const destroyResult = await invoke('destroy', { CFN_ENDPOINT: mock.url }, 'some("CdkTsWorkshopStack")');
   assert.equal(destroyResult.stackName, 'CdkTsWorkshopStack');
   assert.equal(destroyResult.stackStatus, 'DELETE_COMPLETE');
   console.log('destroy removed the stack from the mock CloudFormation endpoint:', destroyResult);
 
-  const diffAfterDestroy = await invoke('diff', { CFN_ENDPOINT: mock.url });
+  const diffAfterDestroy = await invoke('diff', { CFN_ENDPOINT: mock.url }, 'none');
   assert.equal(diffAfterDestroy.hasChanges, true);
   assert.equal(diffAfterDestroy.adds.length, 4);
   console.log('diff after destroy again reports every resource as an add:', diffAfterDestroy);

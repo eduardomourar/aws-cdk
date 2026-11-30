@@ -7,6 +7,8 @@ import { SqsSubscription } from 'aws-cdk-lib/aws-sns-subscriptions';
 import { Queue } from 'aws-cdk-lib/aws-sqs';
 import workshopContext from './workshop-context.json' with { type: 'json' };
 
+const FIXED_STACK_NAME = 'CdkTsWorkshopStack';
+
 function buildApp(outdir) {
   const app = new App({
     autoSynth: false,
@@ -16,7 +18,7 @@ function buildApp(outdir) {
     builtinCloudFormationValidation: false,
     context: workshopContext,
   });
-  const stack = new Stack(app, 'CdkTsWorkshopStack');
+  const stack = new Stack(app, FIXED_STACK_NAME);
   const queue = new Queue(stack, 'CdkTsWorkshopQueue', {
     visibilityTimeout: Duration.seconds(300),
   });
@@ -34,11 +36,16 @@ async function withTempOutdir(fn) {
   }
 }
 
-export async function synthesize() {
+// Mirrors the `STACKS..` positional argument `cdk synth`/`cdk ls` take in
+// the real CLI: this app only ever has the one fixed stack (see
+// `buildApp`), so the only thing a selector can do here is match it or
+// not — but a caller asking for the wrong stack by name should still get a
+// real error, not a silent fallback to the fixed stack.
+export async function synthesize(stackName) {
   return withTempOutdir(async (outdir) => {
     const app = buildApp(outdir);
     const assembly = app.synth();
-    const artifact = assembly.getStackByName('CdkTsWorkshopStack');
+    const artifact = assembly.getStackByName(stackName ?? FIXED_STACK_NAME);
     const templatePath = join(assembly.directory, artifact.templateFile);
     const template = await readFile(templatePath, 'utf8');
 
@@ -49,10 +56,17 @@ export async function synthesize() {
   });
 }
 
-export async function list() {
+export async function list(stackName) {
   return withTempOutdir(async (outdir) => {
     const app = buildApp(outdir);
     const assembly = app.synth();
-    return assembly.stacks.map((stack) => stack.stackName);
+    const stackNames = assembly.stacks.map((stack) => stack.stackName);
+    if (stackName === undefined) {
+      return stackNames;
+    }
+    if (!stackNames.includes(stackName)) {
+      throw new Error(`no stack found matching ${JSON.stringify(stackName)}`);
+    }
+    return [stackName];
   });
 }

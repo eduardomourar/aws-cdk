@@ -1,9 +1,11 @@
 import { synthesize } from './synth.mjs';
 import { endpoint, extractTag, callCloudFormation, pollUntilSettled } from './cfn-client.mjs';
 
-export async function destroy() {
+// Mirrors the `STACKS..` positional argument `cdk destroy` takes in the
+// real CLI.
+export async function destroy(selectedStackName) {
   const cfnEndpoint = endpoint();
-  const { stackName } = await synthesize();
+  const { stackName } = await synthesize(selectedStackName);
 
   await callCloudFormation(cfnEndpoint, { Action: 'DeleteStack', StackName: stackName });
 

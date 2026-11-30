@@ -39,13 +39,13 @@ value on success / a thrown `ComponentError` on failure when calling the
 
 | Export | `cdk` equivalent | What it does |
 |---|---|---|
-| `synthesize` | `cdk synth` | Synthesizes the app, returns its stack name and CloudFormation template. |
-| `list-stacks` | `cdk ls` | Returns the app's stack names. |
+| `synthesize` | `cdk synth [STACKS..]` | Synthesizes the app, returns its stack name and CloudFormation template. Takes an optional `stack-name` selector. |
+| `list-stacks` | `cdk ls [STACKS..]` | Returns the app's stack names. Takes an optional `stack-name` selector. |
 | `init` | `cdk init <app\|lib\|sample-app> --language <lang>` | Scaffolds the project's files (through real `wasi:filesystem` calls — see Scope), with the same placeholder substitution the real CLI does, for every template-type/language combination `aws-cdk` itself ships. Takes optional `template-type`, `language`, and `project-name` params. |
-| `deploy` | `cdk deploy` | Synthesizes the app, then runs CreateChangeSet → poll → ExecuteChangeSet → poll → DescribeStacks against `CFN_ENDPOINT`. |
-| `diff` | `cdk diff` | Compares the local template against the deployed one (via GetTemplate) and reports added/removed/modified logical resource IDs. |
-| `destroy` | `cdk destroy` | Runs DeleteStack → poll DescribeStacks until the stack is gone. |
-| `bootstrap` | `cdk bootstrap` | Runs the same CreateChangeSet/poll/Execute/poll sequence as `deploy`, against the real `CDKToolkit` bootstrap template instead of the app. |
+| `deploy` | `cdk deploy [STACKS..]` | Synthesizes the app, then runs CreateChangeSet → poll → ExecuteChangeSet → poll → DescribeStacks against `CFN_ENDPOINT`. Takes an optional `stack-name` selector. |
+| `diff` | `cdk diff [STACKS..]` | Compares the local template against the deployed one (via GetTemplate) and reports added/removed/modified logical resource IDs. Takes an optional `stack-name` selector. |
+| `destroy` | `cdk destroy [STACKS..]` | Runs DeleteStack → poll DescribeStacks until the stack is gone. Takes an optional `stack-name` selector. |
+| `bootstrap` | `cdk bootstrap --toolkit-stack-name <name>` | Runs the same CreateChangeSet/poll/Execute/poll sequence as `deploy`, against the real `CDKToolkit` bootstrap template instead of the app. Takes an optional `toolkit-stack-name` override (default `CDKToolkit`). |
 | `version` | `cdk --version` | Returns the `aws-cdk-lib` version this component was built against. |
 
 `synthesize`, `list-stacks`, `init`, and `version` are pure synthesis/templating
@@ -107,7 +107,9 @@ npm run test:browser # runs every export via the transpiled dist/browser/aws-cdk
   7 languages × `{app, sample-app}`, plus `lib` × `typescript`), each with
   an explicit `--invoke 'init(some("<type>"), some("<language>"), none)'`,
   plus one call with an unsupported combination (`lib`+`python`) asserting
-  a graceful `err(...)` — under
+  a graceful `err(...)`. Also invokes `synthesize`/`list-stacks` with a
+  matching `stack-name` selector and with an unknown one (asserting the
+  real CDK-library/this-prototype's own "no such stack" errors) — under
   `wasmtime run -S http=y --dir <fresh-host-tmp-dir>::/tmp` (`http=y` is
   required because ComponentizeJS's Preview 2 runtime imports `wasi:http`
   unconditionally, even for exports that never call `fetch`; `--dir` is
@@ -213,9 +215,15 @@ something this prototype's import surface controls.
   remove / modify) against the last-deployed template. It does not compute
   property-level changes, replacement-vs-in-place classification, or IAM
   policy diffs the way the real `cdk diff` does.
-- `list-stacks` (`cdk ls`) only reflects this fixed single-stack app; it does
-  not exercise anything a multi-stack app would need (stage/stack selection,
-  `--long`, dependency ordering).
+- `list-stacks`/`synthesize`/`deploy`/`diff`/`destroy` all take the
+  `stack-name: option<string>` the real CLI's `STACKS..` positional
+  provides, but this app only ever has the one fixed stack (see
+  `src/synth.mjs`) — a selector either matches that stack or produces a
+  real "no such stack" error, same as the real CLI's would for any other
+  mismatched name. There's no multi-stack app here to exercise the rest of
+  what a real selector would (stage selection, dependency ordering,
+  wildcards/globs matching more than one stack), and `list-stacks` has no
+  `--long`.
 - `init` (`cdk init <app|lib|sample-app> --language <lang>`, for every
   template type and language `aws-cdk` itself ships — `app`/`sample-app`:
   `typescript`, `javascript`, `python`, `java`, `csharp`, `fsharp`, `go`;
@@ -263,11 +271,12 @@ something this prototype's import surface controls.
   language) — all WIT `option<string>`s on the component boundary. No
   interactive prompts, and no `npm install`/`pip install`/`dotnet
   restore`/`go mod download`/etc. after scaffolding, for any language.
-- `bootstrap` always creates (never updates) the `CDKToolkit` stack, passes
-  no Parameters (the template's own defaults apply; the mock doesn't resolve
-  them either way), and does not pick a qualifier, trust relationships, or
-  custom permissions boundary — real `cdk bootstrap`'s CLI flags for all of
-  that are not implemented. `src/bootstrap-template.json` is the real
+- `bootstrap` takes a `toolkit-stack-name: option<string>` param mirroring
+  `cdk bootstrap --toolkit-stack-name` (default `CDKToolkit`), but always
+  creates (never updates) that stack, passes no Parameters (the template's
+  own defaults apply; the mock doesn't resolve them either way), and does
+  not pick a qualifier, trust relationships, or custom permissions
+  boundary — real `cdk bootstrap`'s other CLI flags are not implemented. `src/bootstrap-template.json` is the real
   `CDKToolkit` template
   (`node_modules/aws-cdk/lib/api/bootstrap/bootstrap-template.yaml` in the
   workshop project) converted to JSON once with `js-yaml` at vendoring

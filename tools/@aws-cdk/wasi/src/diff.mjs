@@ -36,9 +36,11 @@ function diffTemplates(deployed, local) {
   return { adds, removes, modifies };
 }
 
-export async function diff() {
+// Mirrors the `STACKS..` positional argument `cdk diff` takes in the real
+// CLI.
+export async function diff(selectedStackName) {
   const cfnEndpoint = endpoint();
-  const { stackName, template } = await synthesize();
+  const { stackName, template } = await synthesize(selectedStackName);
   const deployedTemplate = await fetchDeployedTemplate(cfnEndpoint, stackName);
   const { adds, removes, modifies } = diffTemplates(deployedTemplate, template);
 

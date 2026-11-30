@@ -68,15 +68,25 @@ const [mockUrl] = await once(createInterface({ input: mockServer.stdout }), 'lin
 try {
   const root = await instantiateComponent({ CFN_ENDPOINT: mockUrl });
 
+  // `synthesize`/`listStacks` take the same `stack-name: option<string>`
+  // `cdk synth`/`cdk ls`'s `STACKS..` positional selects in the real CLI.
   const expectedSynth = await synthesize();
   const actualSynth = JSON.parse(await root.synthesize());
   assert.deepEqual(actualSynth, expectedSynth);
   console.log('synthesize (browser glue code, no wasmtime) matches the Node.js reference synthesis');
 
+  const actualSynthByName = JSON.parse(await root.synthesize('CdkTsWorkshopStack'));
+  assert.deepEqual(actualSynthByName, expectedSynth);
+  console.log('synthesize (browser glue code, no wasmtime) with a matching stack-name selector matches the Node.js reference synthesis');
+
   const expectedStacks = await list();
   const actualStacks = JSON.parse(await root.listStacks());
   assert.deepEqual(actualStacks, expectedStacks);
   console.log('listStacks (browser glue code, no wasmtime) matches the Node.js reference stack list');
+
+  const actualStacksByName = JSON.parse(await root.listStacks('CdkTsWorkshopStack'));
+  assert.deepEqual(actualStacksByName, expectedStacks);
+  console.log('listStacks (browser glue code, no wasmtime) with a matching stack-name selector matches the Node.js reference stack list');
 
   // `init()` writes its scaffolded files to `cwd` for real (see
   // `src/init.mjs`); called directly here under plain Node, that's a
@@ -105,12 +115,21 @@ try {
   assert.equal(actualVersion, awsCdkLibPackageJson.version);
   console.log('version (browser glue code, no wasmtime) matches the aws-cdk-lib dependency version:', actualVersion);
 
+  // `bootstrap` takes `toolkit-stack-name: option<string>`, mirroring the
+  // real CLI's `--toolkit-stack-name`.
+  const customBootstrapResult = JSON.parse(await root.bootstrap('MyToolkit'));
+  assert.equal(customBootstrapResult.stackName, 'MyToolkit');
+  assert.equal(customBootstrapResult.stackStatus, 'CREATE_COMPLETE');
+  console.log('bootstrap (browser glue code, no wasmtime) with a custom toolkit-stack-name created that stack instead of CDKToolkit:', customBootstrapResult);
+
   const bootstrapResult = JSON.parse(await root.bootstrap());
   assert.equal(bootstrapResult.stackName, 'CDKToolkit');
   assert.equal(bootstrapResult.stackStatus, 'CREATE_COMPLETE');
   console.log('bootstrap (browser glue code, no wasmtime) created the CDKToolkit stack:', bootstrapResult);
 
-  const deployResult = JSON.parse(await root.deploy());
+  // `deploy`/`diff`/`destroy` take the same `stack-name: option<string>`
+  // selector as `synthesize`/`listStacks` above.
+  const deployResult = JSON.parse(await root.deploy('CdkTsWorkshopStack'));
   assert.equal(deployResult.stackName, 'CdkTsWorkshopStack');
   assert.equal(deployResult.stackStatus, 'CREATE_COMPLETE');
   console.log('deploy (browser glue code, no wasmtime) created the app stack:', deployResult);
@@ -119,7 +138,7 @@ try {
   assert.equal(diffResult.hasChanges, false);
   console.log('diff (browser glue code, no wasmtime) reports no changes after deploy:', diffResult);
 
-  const destroyResult = JSON.parse(await root.destroy());
+  const destroyResult = JSON.parse(await root.destroy('CdkTsWorkshopStack'));
   assert.equal(destroyResult.stackStatus, 'DELETE_COMPLETE');
   console.log('destroy (browser glue code, no wasmtime) removed the app stack:', destroyResult);
 } finally {

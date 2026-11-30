@@ -15,17 +15,17 @@ async function asResult(run) {
   }
 }
 
-export async function synthesize() {
+export async function synthesize(stackName) {
   return asResult(async () => {
     const { synthesize: synthesizeStack } = await import('./synth.mjs');
-    return synthesizeStack();
+    return synthesizeStack(stackName ?? undefined);
   });
 }
 
-export async function listStacks() {
+export async function listStacks(stackName) {
   return asResult(async () => {
     const { list } = await import('./synth.mjs');
-    return list();
+    return list(stackName ?? undefined);
   });
 }
 
@@ -40,31 +40,31 @@ export async function init(templateType, language, projectName) {
   });
 }
 
-export async function deploy() {
+export async function deploy(stackName) {
   return asResult(async () => {
     const { deploy: deployStack } = await import('./deploy.mjs');
-    return deployStack();
+    return deployStack(stackName ?? undefined);
   });
 }
 
-export async function diff() {
+export async function diff(stackName) {
   return asResult(async () => {
     const { diff: diffStack } = await import('./diff.mjs');
-    return diffStack();
+    return diffStack(stackName ?? undefined);
   });
 }
 
-export async function destroy() {
+export async function destroy(stackName) {
   return asResult(async () => {
     const { destroy: destroyStack } = await import('./destroy.mjs');
-    return destroyStack();
+    return destroyStack(stackName ?? undefined);
   });
 }
 
-export async function bootstrap() {
+export async function bootstrap(toolkitStackName) {
   return asResult(async () => {
     const { bootstrap: bootstrapEnvironment } = await import('./bootstrap.mjs');
-    return bootstrapEnvironment();
+    return bootstrapEnvironment(toolkitStackName ?? undefined);
   });
 }
 
