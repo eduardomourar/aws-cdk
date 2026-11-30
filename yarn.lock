@@ -2934,40 +2934,80 @@
   resolved "https://registry.npmjs.org/@bytecodealliance/jco-node-fs-darwin-arm64/-/jco-node-fs-darwin-arm64-0.3.2.tgz#656575dd8be0e2f6a4dc0f8b67f8ed3aef14405f"
   integrity sha512-WXQq1tRVUWhbK+ImH0G8Kni2AR0sdokLf/KyXRw5P6n4A9ZbgMHOuPfN/PEsYgw4eosuTAonutK0xILk/hA81A==
 
+"@bytecodealliance/jco-node-fs-darwin-arm64@0.3.3":
+  version "0.3.3"
+  resolved "https://registry.npmjs.org/@bytecodealliance/jco-node-fs-darwin-arm64/-/jco-node-fs-darwin-arm64-0.3.3.tgz#5ebcabe67f63baf4236ae7df3fc5ef50588e4c85"
+  integrity sha512-Id6SFVGhPeh4InWWMLOmuJJ1KzhYV2iPAARBbGkp5VunrnofLUC16xKAZy9h7HboEMlN/5IWkTjgS3H1KdFF8Q==
+
 "@bytecodealliance/jco-node-fs-darwin-x64@0.3.2":
   version "0.3.2"
   resolved "https://registry.npmjs.org/@bytecodealliance/jco-node-fs-darwin-x64/-/jco-node-fs-darwin-x64-0.3.2.tgz#619098baa930caf8ded7c7ced570b8fb7ac9f2ca"
   integrity sha512-Fy/OjHnto7hNE5ksewVkmAMXG/uXyj+RAKFZWQFTzFkp73UyT5vuPjKq3nvx9KolUGWBG37BudEMb4ZAoD9TbQ==
+
+"@bytecodealliance/jco-node-fs-darwin-x64@0.3.3":
+  version "0.3.3"
+  resolved "https://registry.npmjs.org/@bytecodealliance/jco-node-fs-darwin-x64/-/jco-node-fs-darwin-x64-0.3.3.tgz#142f7dffd50aaacb5b893a10bace58fead4c7947"
+  integrity sha512-9cN0l6QLwVp9S8EHAgTog1RKKDwAT2Rmf9x9aXvGay66OHoAccTPCZM7dW0Fr+80KwvhllLn1J/cyMyEjabsIw==
 
 "@bytecodealliance/jco-node-fs-linux-arm64-gnu@0.3.2":
   version "0.3.2"
   resolved "https://registry.npmjs.org/@bytecodealliance/jco-node-fs-linux-arm64-gnu/-/jco-node-fs-linux-arm64-gnu-0.3.2.tgz#f4ce0286125614d9ff6f546ea8e2a7783d7aa9c2"
   integrity sha512-OafRtRu3tfOFQARfkia/LDEqSo2R3yAL1xPwzf4RcRW6JqkOY7qKWsUS5+LPVo/aFaSkMX7F7bdFGpFPmcoZJg==
 
+"@bytecodealliance/jco-node-fs-linux-arm64-gnu@0.3.3":
+  version "0.3.3"
+  resolved "https://registry.npmjs.org/@bytecodealliance/jco-node-fs-linux-arm64-gnu/-/jco-node-fs-linux-arm64-gnu-0.3.3.tgz#e583ab645d06d3b8a14eb932fe5ff3df56fe20fa"
+  integrity sha512-U8snRaxEKA0Glr5nqFlpdZ6ifEjvjFVr6t09H0tNQAQ7NsNFcOuvm5BCh5RHxqi/1piEoSclm4mzqAEfeyMvMw==
+
 "@bytecodealliance/jco-node-fs-linux-arm64-musl@0.3.2":
   version "0.3.2"
   resolved "https://registry.npmjs.org/@bytecodealliance/jco-node-fs-linux-arm64-musl/-/jco-node-fs-linux-arm64-musl-0.3.2.tgz#01f2918cb3a237efe00d1b8646dd35edf006b226"
   integrity sha512-JblDiwD7+Y+w0d/tjaNDX4QdGvh5lyuDc+S/jDeT7sYA1caA9yiwIjLa8PC/lm2xudqSxD+Cuy4AosXvl+qI0g==
+
+"@bytecodealliance/jco-node-fs-linux-arm64-musl@0.3.3":
+  version "0.3.3"
+  resolved "https://registry.npmjs.org/@bytecodealliance/jco-node-fs-linux-arm64-musl/-/jco-node-fs-linux-arm64-musl-0.3.3.tgz#282e3f41cceb2366c4a7b5f0f3e497c667b5dd34"
+  integrity sha512-hx5JkOinr9HPJRu2Q1yUrNkNKZrf6CGUfNjDKm2TJM/RgzPTOXiqjE2EtWydkHB4G9Q2VN3rtUjvSu9NvOSVDg==
 
 "@bytecodealliance/jco-node-fs-linux-x64-gnu@0.3.2":
   version "0.3.2"
   resolved "https://registry.npmjs.org/@bytecodealliance/jco-node-fs-linux-x64-gnu/-/jco-node-fs-linux-x64-gnu-0.3.2.tgz#6ba26d7e7730fd78c0ea4a67e2569982b38f41e0"
   integrity sha512-6FzmHoLOsa6b4X9AuFLsvlpNF66Dt4sRRftZHaT1I1pYzCWrJkkpgNJhRXxf67ZPmOwBZJT4dan/g752Rx4xRw==
 
+"@bytecodealliance/jco-node-fs-linux-x64-gnu@0.3.3":
+  version "0.3.3"
+  resolved "https://registry.npmjs.org/@bytecodealliance/jco-node-fs-linux-x64-gnu/-/jco-node-fs-linux-x64-gnu-0.3.3.tgz#b46b10fb4aebc9066efcc52484fd0798a9ec77a2"
+  integrity sha512-w38tUflh7DM3k67ldXeOo0J3HgNYFX0ayicN+Jn5yB8Mejwx4KD25iVOxWymOlLTSis65J3Mug35n0fwwszqeg==
+
 "@bytecodealliance/jco-node-fs-linux-x64-musl@0.3.2":
   version "0.3.2"
   resolved "https://registry.npmjs.org/@bytecodealliance/jco-node-fs-linux-x64-musl/-/jco-node-fs-linux-x64-musl-0.3.2.tgz#61376d37ecfed4a6000265d80ad4cbbd91a89295"
   integrity sha512-SbAJG2PDV8YAHBESHU9sVSckOitJyvlezdF4CGP5/mOp01JnijVkLVXzGK62yVSfa5TpAybbSd1rk+v36NAW/Q==
+
+"@bytecodealliance/jco-node-fs-linux-x64-musl@0.3.3":
+  version "0.3.3"
+  resolved "https://registry.npmjs.org/@bytecodealliance/jco-node-fs-linux-x64-musl/-/jco-node-fs-linux-x64-musl-0.3.3.tgz#26b206d37038f0629a435c22d80575f61769dd7e"
+  integrity sha512-w+JIoiPqQAmCSkux7ZcmXgXPTJLcZlbxLwmrDQaAhvz5ZrlYyfLM8GxZ0uktS3H113VNvODTViTNO1n22gkpJw==
 
 "@bytecodealliance/jco-node-fs-win32-arm64-msvc@0.3.2":
   version "0.3.2"
   resolved "https://registry.npmjs.org/@bytecodealliance/jco-node-fs-win32-arm64-msvc/-/jco-node-fs-win32-arm64-msvc-0.3.2.tgz#456e9d26c762298450760a3ae6c8c0b60b703ad5"
   integrity sha512-nUWYdFysRQJGsIOCk0KAYN2smkNYiHG7rZ7m+0ZXqP+5wqWxKEjkDsORwXiBjdaWFLVww0anZ3SBxrju6P7hXQ==
 
+"@bytecodealliance/jco-node-fs-win32-arm64-msvc@0.3.3":
+  version "0.3.3"
+  resolved "https://registry.npmjs.org/@bytecodealliance/jco-node-fs-win32-arm64-msvc/-/jco-node-fs-win32-arm64-msvc-0.3.3.tgz#5ed60d598e150f899ae447d9bf3f6662ebeb38fd"
+  integrity sha512-OJkG/oDYaGwUnPCbYyrena58qccHAJBo3z2xR78f5UFzYHNFbdj8NA5ngjrS6Cqmj5YxDF9tM86FkD22sZGVEQ==
+
 "@bytecodealliance/jco-node-fs-win32-x64-msvc@0.3.2":
   version "0.3.2"
   resolved "https://registry.npmjs.org/@bytecodealliance/jco-node-fs-win32-x64-msvc/-/jco-node-fs-win32-x64-msvc-0.3.2.tgz#b7f317d11a7d402f6d345444abd5f7ca1fe2de65"
   integrity sha512-RsPj2t8TvltsMWK7/Z7JcVC/IWPMi07/AJkNLiNTCuGTdT/sseqTThJJwhuz3sjFw7dJdxA+bSGT+23y/KT0fw==
+
+"@bytecodealliance/jco-node-fs-win32-x64-msvc@0.3.3":
+  version "0.3.3"
+  resolved "https://registry.npmjs.org/@bytecodealliance/jco-node-fs-win32-x64-msvc/-/jco-node-fs-win32-x64-msvc-0.3.3.tgz#cec0211e2f709047055c404054fcc340e730f495"
+  integrity sha512-OvpNn72XRjgoSfYm4i7URcItnJ2Gw0RZnmtbVOxLEsg3MRlQsjX1o5gtDNOjSDjqZxZN6EO7KqXsRPR/XJ2WNA==
 
 "@bytecodealliance/jco-node-fs@0.3.2":
   version "0.3.2"
@@ -2983,10 +3023,39 @@
     "@bytecodealliance/jco-node-fs-win32-arm64-msvc" "0.3.2"
     "@bytecodealliance/jco-node-fs-win32-x64-msvc" "0.3.2"
 
+"@bytecodealliance/jco-node-fs@0.3.3":
+  version "0.3.3"
+  resolved "https://registry.npmjs.org/@bytecodealliance/jco-node-fs/-/jco-node-fs-0.3.3.tgz#7f3d885063ba6c53a78f76a4392edbce3467e90e"
+  integrity sha512-D9FxGVXDHAUoYoGDLe6je452W4OUsWrvr+AmLwu66qs/KSsZh64KLkjUErHDA+YyX/oG7/STo8n74/bC35vGhg==
+  optionalDependencies:
+    "@bytecodealliance/jco-node-fs-darwin-arm64" "0.3.3"
+    "@bytecodealliance/jco-node-fs-darwin-x64" "0.3.3"
+    "@bytecodealliance/jco-node-fs-linux-arm64-gnu" "0.3.3"
+    "@bytecodealliance/jco-node-fs-linux-arm64-musl" "0.3.3"
+    "@bytecodealliance/jco-node-fs-linux-x64-gnu" "0.3.3"
+    "@bytecodealliance/jco-node-fs-linux-x64-musl" "0.3.3"
+    "@bytecodealliance/jco-node-fs-win32-arm64-msvc" "0.3.3"
+    "@bytecodealliance/jco-node-fs-win32-x64-msvc" "0.3.3"
+
 "@bytecodealliance/jco-std@^0.11.0":
   version "0.11.1"
   resolved "https://registry.npmjs.org/@bytecodealliance/jco-std/-/jco-std-0.11.1.tgz#3054347726f6059ec2b1b6ff40cfe0e4a85e0d14"
   integrity sha512-9n7VQnPGuX01rWeJvsqp9lOIt2w4VneTebIkDgstVXdIqWmAVMfF6ECgIcvQJecApndVmyTKjtRQZJ3caPSmEg==
+  dependencies:
+    "@noble/hashes" "1.8.0"
+    acorn "8.17.0"
+    acorn-walk "8.3.5"
+    minimatch "10.2.6"
+    punycode "2.3.1"
+    readable-stream "4.7.0"
+    urlpattern-polyfill "10.1.0"
+    web-streams-polyfill "4.2.0"
+    whatwg-url "14.2.0"
+
+"@bytecodealliance/jco-std@^0.12.0":
+  version "0.12.0"
+  resolved "https://registry.npmjs.org/@bytecodealliance/jco-std/-/jco-std-0.12.0.tgz#86c3824690984ed007144b1cd7e492585eca2dea"
+  integrity sha512-gEcfK4JBMvn6LUDABzcgbECOdJX0RhW6Ln0X6VIGImgFjE7hOSjs+GfiNpxOQ8AVSG++zYn3QRw4JeQKBq9Saw==
   dependencies:
     "@noble/hashes" "1.8.0"
     acorn "8.17.0"
@@ -3008,7 +3077,38 @@
     binaryen "^132.0.0"
     oxc-minify "^0.151.0"
 
-"@bytecodealliance/jco@1.42.0", "@bytecodealliance/jco@^1.15.1":
+"@bytecodealliance/jco-transpile@^0.25.0":
+  version "0.25.0"
+  resolved "https://registry.npmjs.org/@bytecodealliance/jco-transpile/-/jco-transpile-0.25.0.tgz#c40c693071d547e61a145ab50cc2e82900c716b5"
+  integrity sha512-S+zno0qCmM/7nuMEbLmu7dMimSlv/sZLs/xrmkKgm3ZMISy4ASzoPX7vfxGUSTi3r7DnaNqo4HPhnOFySqst2A==
+  dependencies:
+    "@bytecodealliance/preview2-shim" "^0.32.0"
+    "@bytecodealliance/preview3-shim" "^0.15.0"
+    binaryen "^132.0.0"
+    oxc-minify "^0.151.0"
+
+"@bytecodealliance/jco@1.43.0":
+  version "1.43.0"
+  resolved "https://registry.npmjs.org/@bytecodealliance/jco/-/jco-1.43.0.tgz#16c0f0a6c01def55d076c6fd889c84224a095891"
+  integrity sha512-tx296CilxHBbdnMhfJ947FA4b28mG/G6drM6HsiAAGiI+cbmmDJ41EFV8dj0bwDZ/mLtE3vVS81pQNB21nhdVg==
+  dependencies:
+    "@bytecodealliance/componentize-js" "^0.23.0"
+    "@bytecodealliance/componentize-js-0-19-3" "npm:@bytecodealliance/componentize-js@^0.19.3"
+    "@bytecodealliance/jco-std" "^0.12.0"
+    "@bytecodealliance/jco-transpile" "^0.25.0"
+    "@bytecodealliance/preview2-shim" "^0.32.0"
+    "@bytecodealliance/preview3-shim" "^0.15.0"
+    binaryen "^132.0.0"
+    commander "^14"
+    componentize-qjs "^0.5.0"
+    mkdirp "^3"
+    regexpu-core "6.4.0"
+    rolldown "^1.2.4"
+    typescript "7.0.2"
+    typescript-compiler-api "npm:typescript@6.0.3"
+    unenv "2.0.0-rc.24"
+
+"@bytecodealliance/jco@^1.15.1":
   version "1.42.0"
   resolved "https://registry.npmjs.org/@bytecodealliance/jco/-/jco-1.42.0.tgz#4d7c0ea1d71b2b9597175259ec621aa309e4e4d6"
   integrity sha512-kQZ+Y4Gcc5XIXP+sKNAya+ZvOQxO0l5QFLlpmx5KUwlpeAaNK0+81mjx24Iq5evQac5MA0U/2YxMaI+xGSDacA==
@@ -3042,6 +3142,13 @@
   dependencies:
     "@bytecodealliance/jco-node-fs" "0.3.2"
 
+"@bytecodealliance/preview2-shim@^0.32.0":
+  version "0.32.0"
+  resolved "https://registry.npmjs.org/@bytecodealliance/preview2-shim/-/preview2-shim-0.32.0.tgz#9ca480e73b657b0c32bf2315ac258bdb13b767a0"
+  integrity sha512-yQJSilILbENZP0iRlqzyizzJAPRsGryyfQELNx0YD3vGaEPjJLLbFMqZyX3Vvo2XPDw4T2X6BeU4wuWyceSY9g==
+  dependencies:
+    "@bytecodealliance/jco-node-fs" "0.3.3"
+
 "@bytecodealliance/preview3-shim@^0.14.1":
   version "0.14.1"
   resolved "https://registry.npmjs.org/@bytecodealliance/preview3-shim/-/preview3-shim-0.14.1.tgz#1e8ec185fdd9aad6ea0c2404f8b0c75be418632a"
@@ -3049,6 +3156,14 @@
   dependencies:
     "@bytecodealliance/jco-node-fs" "0.3.2"
     "@bytecodealliance/preview2-shim" "^0.31.1"
+
+"@bytecodealliance/preview3-shim@^0.15.0":
+  version "0.15.0"
+  resolved "https://registry.npmjs.org/@bytecodealliance/preview3-shim/-/preview3-shim-0.15.0.tgz#7f277b50c4c0cbdf1fc593db8478b2bf9b0004cd"
+  integrity sha512-JAfjGAqX+S2bjZmup+DSx2O2VAn9XoEkLwdcF+CtNsskFEgQIJIbt0tvtQin95PHFO6FAcz5szckePM44Ev8qg==
+  dependencies:
+    "@bytecodealliance/jco-node-fs" "0.3.2"
+    "@bytecodealliance/preview2-shim" "^0.32.0"
 
 "@bytecodealliance/weval@^0.5.0":
   version "0.5.1"
@@ -6732,7 +6847,7 @@ aws-cdk-lib@2.278.0:
     semver "^7.8.6"
     yaml "1.10.3"
 
-aws-cdk@^2.1149.0:
+aws-cdk@2.1149.0, aws-cdk@^2.1149.0:
   version "2.1149.0"
   resolved "https://registry.npmjs.org/aws-cdk/-/aws-cdk-2.1149.0.tgz#a4ce48aeeeef1a9ed0540412ff547f6ff580efab"
   integrity sha512-Cj6iGj/lVCf8iSFNZeSjpTbh42yO1uINg9pSYcBJ3wfTwWRk0xQGu2YAi/iON+RWEWGJlJNT+TNewBx05Wd9Sw==

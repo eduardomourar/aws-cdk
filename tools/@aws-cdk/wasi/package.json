@@ -30,7 +30,7 @@
   },
   "devDependencies": {
     "@bytecodealliance/componentize-js": "0.24.0",
-    "@bytecodealliance/jco": "1.42.0",
+    "@bytecodealliance/jco": "1.43.0",
     "@noble/hashes": "1.8.0",
     "aws-cdk": "2.1149.0"
   }

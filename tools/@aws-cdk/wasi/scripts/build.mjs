@@ -51,44 +51,32 @@ await mkdir(new URL('../dist/', import.meta.url), { recursive: true });
 
 const worldMetadata = await componentWitMetadataForWorld({ tag: 'path', val: witPath }, worldName);
 
-// jco's node-builtins plugin claims these specifiers' resolveId itself,
-// which runs ahead of Rolldown's native `resolve.alias` resolution step —
-// so a plain alias config doesn't override it. An explicit plugin ordered
-// before `nodeBuiltinPlugin` in the `plugins` array does, since Rolldown
-// runs each plugin's `resolveId` hook in order and uses the first non-null
-// result.
+// `nodeBuiltinPlugin`'s own `<name>Module` override options (`fsModule`,
+// `cryptoModule`, `osModule`, ...) now fully replace a builtin without
+// jco auto-wiring the matching `jco:node/*` WIT import (fixed upstream in
+// jco 1.43.0 — https://github.com/bytecodealliance/jco/issues/2577), so
+// our shims are wired through those options below instead of a Rolldown
+// plugin that shadowed `nodeBuiltinPlugin`'s own resolution.
 //
-// `fs`/`fs/promises` are shimmed here too, not routed through jco's own
-// `nodejsVfsVia: 'wasi-filesystem'` option: that still goes through jco's
-// own invented `jco:node/fs` interface, which only jco's JS-side
-// `preview2-shim` can satisfy — plain `wasmtime` cannot link it under any
-// vfs mode (confirmed; see .agents/jco-node-builtin-overrides.md).
-// `src/shims/fs-promises.mjs` instead calls `wasi:filesystem` directly, the
-// same way `src/cfn-client.mjs` calls `wasi:cli/environment` directly, so
-// the component stays wasmtime-runnable with real WASI filesystem access
-// rather than an in-memory shim.
+// `perf_hooks` still needs its own alias: `nodeBuiltinPlugin` only
+// registers the `node:perf_hooks` specifier, not the bare one, and bare
+// `perf_hooks` isn't in its `BARE_SPECIFIER_BUILTINS` fallback allowlist
+// either — aws-cdk-lib's `App` imports it bare (`require("perf_hooks")`).
+// `constants` and `@aws/cloudformation-validate` aren't Node builtins
+// `nodeBuiltinPlugin` knows about at all, so they need the alias too.
+// `process` also stays here rather than moving to `processModule`: jco's
+// own `process` builtin wraps it in a `export { default } from ...; export
+// * from ...;` virtual re-export module, which breaks the CJS-interop
+// `require("process")` call sites `src/shims/process.mjs` was shaped for
+// (confirmed by testing — resolving `process` straight to the shim file,
+// as the alias does, doesn't hit that wrapper).
 const shimAliasPlugin = {
   name: 'guest-builtin-shims',
   resolveId(id) {
     const shimPath = {
-      fs: fsShimPath,
-      'node:fs': fsShimPath,
-      'fs/promises': fsPromisesShimPath,
-      'node:fs/promises': fsPromisesShimPath,
-      crypto: cryptoShimPath,
-      'node:crypto': cryptoShimPath,
       perf_hooks: perfHooksShimPath,
-      'node:perf_hooks': perfHooksShimPath,
-      zlib: zlibShimPath,
-      'node:zlib': zlibShimPath,
-      stream: streamShimPath,
-      'node:stream': streamShimPath,
-      os: osShimPath,
-      'node:os': osShimPath,
       constants: constantsShimPath,
       'node:constants': constantsShimPath,
-      child_process: childProcessShimPath,
-      'node:child_process': childProcessShimPath,
       process: processShimPath,
       'node:process': processShimPath,
       '@aws/cloudformation-validate': cloudformationValidateShimPath,
@@ -105,10 +93,27 @@ const bundledSource = await bundleComponentSource(sourcePath, {
   external: ['wasi:cli/environment@0.2.12', 'wasi:filesystem/types@0.2.12', 'wasi:filesystem/preopens@0.2.12'],
   plugins: [
     shimAliasPlugin,
-    // Safety net: every Node builtin this bundle touches is shimmed above,
-    // so this should never actually fire. Fail loudly instead of silently
-    // rewriting our tracked world.wit if something new shows up.
+    // `fs`/`fs/promises` are overridden here rather than routed through
+    // jco's own `nodejsVfsVia: 'wasi-filesystem'` option: that still goes
+    // through jco's own invented `jco:node/fs` interface, which only
+    // jco's JS-side `preview2-shim` can satisfy — plain `wasmtime` cannot
+    // link it under any vfs mode as of jco 1.43.0. `src/shims/fs.mjs` +
+    // `fs-promises.mjs` call `wasi:filesystem` directly instead, the same
+    // way `src/cfn-client.mjs` calls `wasi:cli/environment` directly, so
+    // the component stays wasmtime-runnable with real WASI filesystem
+    // access rather than an in-memory shim.
     nodeBuiltinPlugin(worldMetadata, {
+      fsModule: fsShimPath,
+      fsPromisesModule: fsPromisesShimPath,
+      cryptoModule: cryptoShimPath,
+      zlibModule: zlibShimPath,
+      perfHooksModule: perfHooksShimPath,
+      streamModule: streamShimPath,
+      osModule: osShimPath,
+      childProcessModule: childProcessShimPath,
+      // Safety net: every Node builtin this bundle touches is overridden
+      // above, so this should never actually fire. Fail loudly instead of
+      // silently rewriting our tracked world.wit if something new shows up.
       onWitRequirement(requirement) {
         throw new Error(`Unhandled Node builtin requires a WIT import: ${requirement.witImport}. Add a shim instead of letting jco auto-wire one.`);
       },
